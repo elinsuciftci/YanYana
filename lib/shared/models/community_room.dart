@@ -4,6 +4,7 @@ class CommunityRoom {
   final String category;
   final String description;
   final int memberCount;
+  final List<String> accessibilityTags;
   final bool isVoiceEnabled;
   final bool isAuthorizedRoom;
   final String createdByUserId;
@@ -14,23 +15,32 @@ class CommunityRoom {
     required this.category,
     required this.description,
     this.memberCount = 1,
+    this.accessibilityTags = const [],
     this.isVoiceEnabled = false,
     this.isAuthorizedRoom = false,
     this.createdByUserId = '',
   });
 
   CommunityRoom copyWith({
+    String? title,
+    String? category,
+    String? description,
     int? memberCount,
+    List<String>? accessibilityTags,
+    bool? isVoiceEnabled,
+    bool? isAuthorizedRoom,
+    String? createdByUserId,
   }) {
     return CommunityRoom(
       id: id,
-      title: title,
-      category: category,
-      description: description,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      description: description ?? this.description,
       memberCount: memberCount ?? this.memberCount,
-      isVoiceEnabled: isVoiceEnabled,
-      isAuthorizedRoom: isAuthorizedRoom,
-      createdByUserId: createdByUserId,
+      accessibilityTags: accessibilityTags ?? this.accessibilityTags,
+      isVoiceEnabled: isVoiceEnabled ?? this.isVoiceEnabled,
+      isAuthorizedRoom: isAuthorizedRoom ?? this.isAuthorizedRoom,
+      createdByUserId: createdByUserId ?? this.createdByUserId,
     );
   }
 
@@ -40,6 +50,7 @@ class CommunityRoom {
         'category': category,
         'description': description,
         'memberCount': memberCount,
+        'accessibilityTags': accessibilityTags,
         'isVoiceEnabled': isVoiceEnabled,
         'isAuthorizedRoom': isAuthorizedRoom,
         'createdByUserId': createdByUserId,
@@ -52,6 +63,10 @@ class CommunityRoom {
       category: json['category'] as String,
       description: json['description'] as String,
       memberCount: (json['memberCount'] as num?)?.toInt() ?? 1,
+      accessibilityTags: (json['accessibilityTags'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       isVoiceEnabled: json['isVoiceEnabled'] as bool? ?? false,
       isAuthorizedRoom: json['isAuthorizedRoom'] as bool? ?? false,
       createdByUserId: json['createdByUserId'] as String? ?? '',

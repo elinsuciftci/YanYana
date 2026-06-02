@@ -17,5 +17,5 @@ class FirestoreCollections {
   static const chatThreads = 'chat_threads';
   static const dertlesmePosts = 'dertlesme_posts';
   static const physioLogs = 'physio_logs';
+  static const messages = 'messages';
 }
-

@@ -158,20 +158,19 @@ class ProfileService {
     return profile;
   }
 
-  /// Rozet ve puan alanını Firestore'da atomik günceller.
-  Future<AppUser> updateBadgesAndPoints({
-    required String uid,
-    required List<String> badges,
-    required int points,
-  }) =>
-      updateProfile(uid: uid, badges: badges, points: points);
-
   Future<void> updateEmail(String uid, String newEmail) async {
     await _userRef(uid).update({
       'email': newEmail.trim().toLowerCase(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
+
+  Future<AppUser> updateBadgesAndPoints({
+    required String uid,
+    required List<String> badges,
+    required int points,
+  }) =>
+      updateProfile(uid: uid, badges: badges, points: points);
 
   Future<AppUser> updateEmergencyContact({
     required String uid,
