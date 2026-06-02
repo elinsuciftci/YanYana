@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:yanyana_p/core/services/backend_orchestrator.dart';
 import 'package:yanyana_p/core/theme/app_theme.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import 'package:yanyana_p/shared/models/success_story.dart';
 
 class SuccessStoriesPage extends StatefulWidget {
@@ -269,12 +270,24 @@ class _StoryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            story.authorName,
-            style: const TextStyle(
-              color: YanYanaColors.primary,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+          GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProfilePage(userId: story.userId, isReadOnly: true),
+                ),
+              );
+            },
+            child: Text(
+              story.authorName,
+              style: const TextStyle(
+                color: YanYanaColors.primary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                decoration: TextDecoration.underline,
+                decorationColor: YanYanaColors.primary,
+              ),
             ),
           ),
           const SizedBox(height: 8),

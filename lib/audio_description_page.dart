@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:html' as html;
-import 'dart:js_util' as js_util;
-
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'web_ocr_helper.dart' if (dart.library.html) 'web_ocr_helper_web.dart' as web_helper;
 import 'package:yanyana_p/core/theme/theme.dart';
 
 class AudioDescriptionPage extends StatefulWidget {
@@ -31,114 +32,84 @@ class _AudioDescriptionPageState extends State<AudioDescriptionPage> {
     });
 
     try {
-      final uploadInput = html.FileUploadInputElement()
-        ..accept = '.txt,.md,.csv,.png,.jpg,.jpeg'
-        ..click();
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['txt', 'md', 'csv', 'png', 'jpg', 'jpeg'],
+        withData: true,
+      );
 
-      uploadInput.onChange.listen((event) {
-        final file = uploadInput.files?.first;
+      if (result == null || result.files.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          isReadingFile = false;
+          statusText = "Dosya seçimi iptal edildi.";
+        });
+        return;
+      }
 
-        if (file == null) {
+      final file = result.files.first;
+      final fileName = file.name.toLowerCase();
+      final isImage = fileName.endsWith('.png') ||
+          fileName.endsWith('.jpg') ||
+          fileName.endsWith('.jpeg');
+
+      if (isImage) {
+        if (!kIsWeb) {
           if (!mounted) return;
-
           setState(() {
+            uploadedText = "Görsel okuma şu an sadece Web platformunda desteklenmektedir.";
+            statusText = "Desteklenmeyen Platform";
             isReadingFile = false;
-            statusText = "Dosya seçimi iptal edildi.";
           });
           return;
         }
 
-        final fileName = file.name.toLowerCase();
-        final reader = html.FileReader();
-
-        reader.onLoadEnd.listen((event) async {
-          final result = reader.result;
-
-          if (result == null) {
-            if (!mounted) return;
-
-            setState(() {
-              uploadedText = "Dosya okunamadı.";
-              statusText = "Dosya okuma sırasında hata oluştu.";
-              isReadingFile = false;
-            });
-            return;
-          }
-
-          final isImage = fileName.endsWith('.png') ||
-              fileName.endsWith('.jpg') ||
-              fileName.endsWith('.jpeg');
-
-          if (isImage) {
-            if (!mounted) return;
-
-            setState(() {
-              statusText = "Görseldeki yazılar algılanıyor. Lütfen bekleyin.";
-            });
-
-            try {
-              final extractedText = await js_util.promiseToFuture<String>(
-                js_util.callMethod(
-                  js_util.globalThis,
-                  'readTextFromImage',
-                  [result.toString()],
-                ),
-              );
-
-              final cleanText = extractedText.trim();
-
-              if (!mounted) return;
-
-              setState(() {
-                uploadedText = cleanText.isEmpty
-                    ? "Görselde okunabilir metin bulunamadı."
-                    : cleanText;
-
-                statusText = cleanText.isEmpty
-                    ? "Görselde metin algılanamadı."
-                    : "Görseldeki metin başarıyla algılandı.";
-
-                isReadingFile = false;
-              });
-            } catch (e) {
-              if (!mounted) return;
-
-              setState(() {
-                uploadedText = "Görseldeki metin okunamadı.";
-                statusText = "OCR işlemi sırasında hata oluştu.";
-                isReadingFile = false;
-              });
-            }
-          } else {
-            final text = result.toString().trim();
-
-            if (!mounted) return;
-
-            setState(() {
-              uploadedText = text.isEmpty ? "Belge boş görünüyor." : text;
-
-              statusText = text.isEmpty
-                  ? "Belgelerde okunacak metin bulunamadı."
-                  : "Belge içeriği başarıyla okundu.";
-
-              isReadingFile = false;
-            });
-          }
+        if (!mounted) return;
+        setState(() {
+          statusText = "Görseldeki yazılar algılanıyor. Lütfen bekleyin.";
         });
 
-        final isImage = fileName.endsWith('.png') ||
-            fileName.endsWith('.jpg') ||
-            fileName.endsWith('.jpeg');
+        try {
+          final base64String = base64Encode(file.bytes!);
+          final ext = fileName.split('.').last;
+          final dataUrl = 'data:image/$ext;base64,$base64String';
 
-        if (isImage) {
-          reader.readAsDataUrl(file);
-        } else {
-          reader.readAsText(file, 'UTF-8');
+          final extractedText = await web_helper.readTextFromImage(dataUrl);
+          final cleanText = extractedText.trim();
+
+          if (!mounted) return;
+          setState(() {
+            uploadedText = cleanText.isEmpty
+                ? "Görselde okunabilir metin bulunamadı."
+                : cleanText;
+            statusText = cleanText.isEmpty
+                ? "Görselde metin algılanamadı."
+                : "Görseldeki metin başarıyla algılandı.";
+            isReadingFile = false;
+          });
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            uploadedText = "Görseldeki metin okunamadı.";
+            statusText = "OCR işlemi sırasında hata oluştu.";
+            isReadingFile = false;
+          });
         }
-      });
+      } else {
+        final text = utf8.decode(file.bytes!);
+        final cleanText = text.trim();
+
+        if (!mounted) return;
+        setState(() {
+          uploadedText = cleanText.isEmpty ? "Belge boş görünüyor." : cleanText;
+          statusText = cleanText.isEmpty
+              ? "Belgelerde okunacak metin bulunamadı."
+              : "Belge içeriği başarıyla okundu.";
+          isReadingFile = false;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
-
       setState(() {
         uploadedText = "Dosya okunamadı.";
         statusText = "Dosya okuma sırasında hata oluştu.";

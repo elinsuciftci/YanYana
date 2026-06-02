@@ -4,6 +4,7 @@ import 'package:yanyana_p/core/services/auth_service.dart';
 import 'package:yanyana_p/core/services/guide_service.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/shared/widgets/accessibility_widgets.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import '../models/guide_model.dart';
 
 class GuideDetailScreen extends StatefulWidget {
@@ -235,17 +236,31 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
                     ),
 
                   // Yazar
-                  Row(
-                    children: [
-                      const Icon(Icons.person_outline,
-                          size: 16, color: YanYanaColors.textLight),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${widget.guide.authorName} · ${widget.guide.authorRole}',
-                        style: const TextStyle(
-                            fontSize: 13, color: YanYanaColors.textLight),
-                      ),
-                    ],
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProfilePage(userId: widget.guide.authorId, isReadOnly: true),
+                        ),
+                      );
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person_outline,
+                            size: 16, color: YanYanaColors.textLight),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${widget.guide.authorName} · ${widget.guide.authorRole}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: YanYanaColors.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: YanYanaColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
 

@@ -15,22 +15,24 @@ class BadgeDef {
   final String name;
   final String desc;
   final int points;
+  final List<String>? roles;
   const BadgeDef({
     required this.id,
     required this.emoji,
     required this.name,
     required this.desc,
     required this.points,
+    this.roles,
   });
 }
 
 const allBadges = <BadgeDef>[
   BadgeDef(id: 'first_login',       emoji: '🌟', name: 'İlk Adım',           desc: 'Platforma hoş geldiniz! İlk girişiniz kaydedildi.',            points: 10),
   BadgeDef(id: 'profile_complete',  emoji: '✅', name: 'Tam Profil',          desc: 'Profilinizi %100 tamamladınız.',                               points: 50),
-  BadgeDef(id: 'first_post',        emoji: '💬', name: 'İlk Paylaşım',        desc: 'İlk topluluk gönderinizi paylaştınız.',                         points: 25),
-  BadgeDef(id: 'helper',            emoji: '🤝', name: 'Yardımsever',         desc: 'Topluluğa en az 5 kez yardım ettiniz.',                        points: 75),
-  BadgeDef(id: 'invisible_warrior', emoji: '🛡️', name: 'Görünmez Savaşçı',   desc: 'Görünmez engel profilinizi tanımladınız. Cesursunuz!',          points: 30),
-  BadgeDef(id: 'physio_streak',     emoji: '💪', name: 'Tedavi Şampiyonu',    desc: '7 gün arka arkaya fizik tedavi egzersizi tamamladınız!',       points: 100),
+  BadgeDef(id: 'first_post',        emoji: '💬', name: 'İlk Paylaşım',        desc: 'İlk topluluk gönderinizi paylaştınız.',                         points: 25, roles: ['disabled_user', 'regular_user', 'volunteer']),
+  BadgeDef(id: 'helper',            emoji: '🤝', name: 'İlk Yardımlaşma',     desc: 'Topluluğa destek oldunuz, ilk yardımlaşmanız kaydedildi.',     points: 75, roles: ['regular_user', 'volunteer', 'disabled_user']),
+  BadgeDef(id: 'invisible_warrior', emoji: '🛡️', name: 'Görünmez Savaşçı',   desc: 'Görünmez engel profilinizi tanımladınız. Cesursunuz!',          points: 30, roles: ['disabled_user']),
+  BadgeDef(id: 'physio_streak',     emoji: '💪', name: 'Tedavi Şampiyonu',    desc: '7 gün arka arkaya fizik tedavi egzersizi tamamladınız!',       points: 100, roles: ['disabled_user']),
 ];
 
 BadgeDef? badgeDefById(String id) {
@@ -42,13 +44,17 @@ BadgeDef? badgeDefById(String id) {
 // =======================================================================
 class GamificationSection extends StatelessWidget {
   final AppUser user;
-  final ValueChanged<AppUser> onBadgeAwarded;
+  final ValueChanged<AppUser>? onBadgeAwarded;
 
-  const GamificationSection({super.key, required this.user, required this.onBadgeAwarded});
+  const GamificationSection({super.key, required this.user, this.onBadgeAwarded});
 
   @override
   Widget build(BuildContext context) {
     final earned = user.badges.where((id) => badgeDefById(id) != null).toList();
+    final isVolunteer = user.volunteerStatus == 'approved' || user.volunteerStatus == 'pending';
+    final effectiveRole = isVolunteer ? 'volunteer' : user.userType;
+    final availableBadges = allBadges.where((b) => b.roles == null || b.roles!.contains(effectiveRole)).toList();
+
     return _card(
       title: 'Puanlar & Rozetler',
       icon: Icons.emoji_events_rounded,
@@ -83,7 +89,7 @@ class GamificationSection extends StatelessWidget {
           const SizedBox(height: 10),
           // Kazanılan rozetler
           if (earned.isEmpty)
-            const Text('Henüz rozet kazanılmadı. Profili tamamla, gönderi paylaş!', style: TextStyle(color: YanYanaColors.textMuted, fontSize: 13))
+            const Text('Henüz rozet kazanılmadı. Profili tamamla, aksiyonlara katıl!', style: TextStyle(color: YanYanaColors.textMuted, fontSize: 13))
           else
             Wrap(
               spacing: 10, runSpacing: 10,
@@ -106,7 +112,7 @@ class GamificationSection extends StatelessWidget {
           const SizedBox(height: 10),
           Wrap(
             spacing: 10, runSpacing: 10,
-            children: allBadges.map((def) {
+            children: availableBadges.map((def) {
               final has = earned.contains(def.id);
               return GestureDetector(
                 onTap: () => _showBadgeDialog(context, def, def.id),

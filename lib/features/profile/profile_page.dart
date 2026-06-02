@@ -8,13 +8,21 @@ import 'package:yanyana_p/features/admin/admin_dashboard_page.dart';
 import 'package:yanyana_p/features/admin/moderator_dashboard_page.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 import 'package:yanyana_p/features/profile/profile_gamification_widgets.dart';
+import 'package:yanyana_p/core/services/community_post_service.dart';
 import 'package:yanyana_p/shared/models/app_user.dart';
 import 'package:yanyana_p/shared/models/volunteer_application.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final String? userId;
+  final bool isReadOnly;
+
+  const ProfilePage({
+    super.key,
+    this.userId,
+    this.isReadOnly = false,
+  });
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -40,7 +48,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _loadError = null;
     });
     try {
-      final uid = _backend.authService.currentUser?.id;
+      final uid = widget.userId ?? _backend.authService.currentUser?.id;
       if (uid == null) {
         setState(() {
           _user = null;
@@ -48,7 +56,27 @@ class _ProfilePageState extends State<ProfilePage> {
         });
         return;
       }
-      final user = await ProfileService.instance.getProfile(uid) ?? _backend.currentUser;
+      var user = await ProfileService.instance.getProfile(uid) ?? _backend.currentUser;
+      
+      if (user != null && !widget.isReadOnly) {
+        bool changed = false;
+        if (!user.badges.contains('first_login')) {
+          user = await _backend.awardBadge('first_login');
+          changed = true;
+        }
+        if (!user.badges.contains('profile_complete') && _profileCompletion(user) >= 1.0) {
+          user = await _backend.awardBadge('profile_complete');
+          changed = true;
+        }
+        if (!user.badges.contains('first_post')) {
+          final hasP = await CommunityPostService.instance.hasPosted(uid);
+          if (hasP) {
+            user = await _backend.awardBadge('first_post');
+            changed = true;
+          }
+        }
+      }
+
       final volunteerApp = await _backend.getMyVolunteerApplication();
       if (!mounted) return;
       setState(() {
@@ -66,8 +94,20 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _onUserSaved(AppUser updatedUser) {
+  Future<void> _onUserSaved(AppUser updatedUser) async {
     setState(() => _user = updatedUser);
+
+    if (!updatedUser.badges.contains('profile_complete')) {
+      final completion = _profileCompletion(updatedUser);
+      if (completion >= 1.0) {
+        try {
+          final badgedUser = await _backend.awardBadge('profile_complete');
+          if (mounted) setState(() => _user = badgedUser);
+        } catch (e) {
+          debugPrint('Badge error: $e');
+        }
+      }
+    }
   }
 
   double _profileCompletion(AppUser user) {
@@ -91,10 +131,14 @@ class _ProfilePageState extends State<ProfilePage> {
           user.communicationPreference.isNotEmpty) {
         filled++;
       }
-      if (user.hasEmergencyContact) filled++;
+      
+      // Acil durum kişisi gönüllüler/standart kullanıcılar için %100 hesaplamasını engellemesin
+      // İsteğe bağlı bırakıyoruz, total değerini 3 yapıyoruz.
+      total = 4; // 1 (isim) + 3 = 4
 
       if (user.userType == AppUserType.disabledUser) {
-        total += 1;
+        total += 2; // acil durum ve erişilebilirlik
+        if (user.hasEmergencyContact) filled++;
         if (user.accessibilityNeeds.isNotEmpty) filled++;
       }
     }
@@ -125,6 +169,8 @@ class _ProfilePageState extends State<ProfilePage> {
     if (ok != true || !mounted) return;
     try {
       await _backend.signOut();
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -173,6 +219,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       backgroundColor: YanYanaColors.background,
+      appBar: widget.isReadOnly
+          ? AppBar(
+              backgroundColor: YanYanaColors.background,
+              elevation: 0,
+              title: const Text('Kullanıcı Profili', style: TextStyle(color: YanYanaColors.textDark)),
+              iconTheme: const IconThemeData(color: YanYanaColors.textDark),
+            )
+          : null,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -182,14 +236,15 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Profil',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: YanYanaColors.textDark,
+                if (!widget.isReadOnly)
+                  const Text(
+                    'Profil',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: YanYanaColors.textDark,
+                    ),
                   ),
-                ),
                 if (_loadError != null) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -208,35 +263,36 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 14),
 
-                if (user.userType == AppUserType.disabledUser) ...[
-                  GamificationSection(user: user, onBadgeAwarded: (u) => setState(() => _user = u)),
-                  const SizedBox(height: 14),
-                ],
+                GamificationSection(
+                  user: user,
+                  onBadgeAwarded: widget.isReadOnly ? null : (u) => setState(() => _user = u),
+                ),
+                const SizedBox(height: 14),
 
                 if (user.userType == AppUserType.business) ...[
-                  _BusinessInfoSection(user: user, onSaved: _onUserSaved),
+                  _BusinessInfoSection(user: user, onSaved: _onUserSaved, isReadOnly: widget.isReadOnly),
                   const SizedBox(height: 14),
-                  _BusinessFacilitiesSection(user: user, onSaved: _onUserSaved),
+                  _BusinessFacilitiesSection(user: user, onSaved: _onUserSaved, isReadOnly: widget.isReadOnly),
                   const SizedBox(height: 14),
                 ] else ...[
-                  _PersonalInfoSection(user: user, onSaved: _onUserSaved),
+                  _PersonalInfoSection(user: user, onSaved: _onUserSaved, isReadOnly: widget.isReadOnly),
                   const SizedBox(height: 14),
                   if (user.userType == AppUserType.disabledUser) ...[
-                    _AccessibilitySection(user: user, onSaved: _onUserSaved),
+                    _AccessibilitySection(user: user, onSaved: _onUserSaved, isReadOnly: widget.isReadOnly),
                     const SizedBox(height: 14),
                     InvisibleDisabilityBadgesSection(
                       user: user,
                       onSaved: _onUserSaved,
-                      onBadgeAwarded: (u) => setState(() => _user = u),
+                      onBadgeAwarded: widget.isReadOnly ? (u) {} : (u) => setState(() => _user = u),
                     ),
                     const SizedBox(height: 14),
                     PhysioReminderSection(user: user),
                     const SizedBox(height: 14),
                   ],
-                  _EmergencyContactSection(user: user, onSaved: _onUserSaved, onManage: _load),
+                  _EmergencyContactSection(user: user, onSaved: _onUserSaved, onManage: _load, isReadOnly: widget.isReadOnly),
                   const SizedBox(height: 14),
                   
-                  if (user.userType != AppUserType.disabledUser) ...[
+                  if (user.userType != AppUserType.disabledUser && !widget.isReadOnly) ...[
                     _VolunteerCard(
                       user: user,
                       application: _volunteerApp,
@@ -263,7 +319,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ],
 
-                if (user.isAdmin) ...[
+                if (user.isAdmin && !widget.isReadOnly) ...[
                   const SizedBox(height: 14),
                   _SectionCard(
                     title: 'Yönetim',
@@ -283,7 +339,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 ],
-                if (user.isModerator && !user.isAdmin) ...[
+                if (user.isModerator && !user.isAdmin && !widget.isReadOnly) ...[
                   const SizedBox(height: 14),
                   _SectionCard(
                     title: 'Moderasyon',
@@ -303,8 +359,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
-                _AccountActionsCard(onLogout: _logout),
+                if (!widget.isReadOnly) ...[
+                  const SizedBox(height: 14),
+                  _AccountActionsCard(onLogout: _logout),
+                ],
                 SizedBox(height: MainPage.bottomContentPadding * 0.35),
               ],
             ),
@@ -811,8 +869,9 @@ class _AccountActionsCard extends StatelessWidget {
 class _PersonalInfoSection extends StatefulWidget {
   final AppUser user;
   final ValueChanged<AppUser> onSaved;
+  final bool isReadOnly;
 
-  const _PersonalInfoSection({required this.user, required this.onSaved});
+  const _PersonalInfoSection({required this.user, required this.onSaved, this.isReadOnly = false});
 
   @override
   State<_PersonalInfoSection> createState() => _PersonalInfoSectionState();
@@ -968,7 +1027,7 @@ class _PersonalInfoSectionState extends State<_PersonalInfoSection> {
     return _SectionCard(
       title: 'Kişisel bilgiler',
       icon: Icons.person_outline_rounded,
-      trailing: _isEditing
+      trailing: _isEditing || widget.isReadOnly
           ? null
           : IconButton(
               icon: const Icon(Icons.edit, color: YanYanaColors.primary, size: 20),
@@ -1071,8 +1130,9 @@ class _PersonalInfoSectionState extends State<_PersonalInfoSection> {
 class _AccessibilitySection extends StatefulWidget {
   final AppUser user;
   final ValueChanged<AppUser> onSaved;
+  final bool isReadOnly;
 
-  const _AccessibilitySection({required this.user, required this.onSaved});
+  const _AccessibilitySection({required this.user, required this.onSaved, this.isReadOnly = false});
 
   @override
   State<_AccessibilitySection> createState() => _AccessibilitySectionState();
@@ -1162,7 +1222,7 @@ class _AccessibilitySectionState extends State<_AccessibilitySection> {
     return _SectionCard(
       title: 'Erişilebilirlik tercihleri',
       icon: Icons.accessibility_new_rounded,
-      trailing: _isEditing
+      trailing: _isEditing || widget.isReadOnly
           ? null
           : IconButton(
               icon: const Icon(Icons.edit, color: YanYanaColors.primary, size: 20),
@@ -1227,8 +1287,9 @@ class _EmergencyContactSection extends StatefulWidget {
   final AppUser user;
   final ValueChanged<AppUser> onSaved;
   final VoidCallback onManage;
+  final bool isReadOnly;
 
-  const _EmergencyContactSection({required this.user, required this.onSaved, required this.onManage});
+  const _EmergencyContactSection({required this.user, required this.onSaved, required this.onManage, this.isReadOnly = false});
 
   @override
   State<_EmergencyContactSection> createState() => _EmergencyContactSectionState();
@@ -1302,7 +1363,7 @@ class _EmergencyContactSectionState extends State<_EmergencyContactSection> {
     return _SectionCard(
       title: 'Acil durum kişisi',
       icon: Icons.emergency_rounded,
-      trailing: _isEditing
+      trailing: _isEditing || widget.isReadOnly
           ? null
           : IconButton(
               icon: const Icon(Icons.edit, color: YanYanaColors.primary, size: 20),
@@ -1378,8 +1439,9 @@ class _EmergencyContactSectionState extends State<_EmergencyContactSection> {
 class _BusinessInfoSection extends StatefulWidget {
   final AppUser user;
   final ValueChanged<AppUser> onSaved;
+  final bool isReadOnly;
 
-  const _BusinessInfoSection({required this.user, required this.onSaved});
+  const _BusinessInfoSection({required this.user, required this.onSaved, this.isReadOnly = false});
 
   @override
   State<_BusinessInfoSection> createState() => _BusinessInfoSectionState();
@@ -1461,7 +1523,7 @@ class _BusinessInfoSectionState extends State<_BusinessInfoSection> {
     return _SectionCard(
       title: 'İşletme Bilgileri',
       icon: Icons.storefront_rounded,
-      trailing: _isEditing
+      trailing: _isEditing || widget.isReadOnly
           ? null
           : IconButton(
               icon: const Icon(Icons.edit, color: YanYanaColors.primary, size: 20),
@@ -1523,8 +1585,9 @@ class _BusinessInfoSectionState extends State<_BusinessInfoSection> {
 class _BusinessFacilitiesSection extends StatefulWidget {
   final AppUser user;
   final ValueChanged<AppUser> onSaved;
+  final bool isReadOnly;
 
-  const _BusinessFacilitiesSection({required this.user, required this.onSaved});
+  const _BusinessFacilitiesSection({required this.user, required this.onSaved, this.isReadOnly = false});
 
   @override
   State<_BusinessFacilitiesSection> createState() => _BusinessFacilitiesSectionState();
@@ -1598,7 +1661,7 @@ class _BusinessFacilitiesSectionState extends State<_BusinessFacilitiesSection> 
     return _SectionCard(
       title: 'Sunduğunuz Erişilebilirlik İmkanları',
       icon: Icons.accessible_forward_rounded,
-      trailing: _isEditing
+      trailing: _isEditing || widget.isReadOnly
           ? null
           : IconButton(
               icon: const Icon(Icons.edit, color: YanYanaColors.primary, size: 20),

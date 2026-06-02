@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:yanyana_p/core/services/backend_orchestrator.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import 'package:yanyana_p/shared/models/chat_thread.dart';
 
 /// Direct message threads from Firestore (`chat_threads`).
@@ -122,17 +123,27 @@ class _MessagesModulePageState extends State<MessagesModulePage> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                CircleAvatar(
-                                  radius: 26,
-                                  backgroundColor: YanYanaColors.primaryLight,
-                                  child: Text(
-                                    t.peerName.isNotEmpty
-                                        ? t.peerName[0]
-                                        : '?',
-                                    style: const TextStyle(
-                                      color: YanYanaColors.primary,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 18,
+                                GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ProfilePage(userId: t.userId, isReadOnly: true),
+                                      ),
+                                    );
+                                  },
+                                  child: CircleAvatar(
+                                    radius: 26,
+                                    backgroundColor: YanYanaColors.primaryLight,
+                                    child: Text(
+                                      t.peerName.isNotEmpty
+                                          ? t.peerName[0]
+                                          : '?',
+                                      style: const TextStyle(
+                                        color: YanYanaColors.primary,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 18,
+                                      ),
                                     ),
                                   ),
                                 ),

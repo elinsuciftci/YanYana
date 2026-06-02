@@ -6,6 +6,7 @@ import 'package:yanyana_p/features/home/main_page.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/features/rooms/room_detail_page.dart';
 import 'package:yanyana_p/features/rooms/rooms_module.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import 'package:yanyana_p/shared/models/community_post.dart';
 import 'package:yanyana_p/shared/models/community_room.dart';
 
@@ -478,12 +479,24 @@ class _CommunityPageState extends State<CommunityPage> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          p.authorName,
-                          style: const TextStyle(
-                            color: YanYanaColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ProfilePage(userId: p.authorId, isReadOnly: true),
+                              ),
+                            );
+                          },
+                          child: Text(
+                            p.authorName,
+                            style: const TextStyle(
+                              color: YanYanaColors.primary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                              decorationColor: YanYanaColors.primary,
+                            ),
                           ),
                         ),
                       ],
