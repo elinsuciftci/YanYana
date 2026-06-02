@@ -4,6 +4,7 @@ import 'package:yanyana_p/core/services/auth_service.dart';
 import 'package:yanyana_p/core/services/chat_thread_service.dart';
 import 'package:yanyana_p/core/services/community_post_service.dart';
 import 'package:yanyana_p/core/services/community_service.dart';
+import 'package:yanyana_p/core/services/dertlesme_comment_service.dart';
 import 'package:yanyana_p/core/services/dertlesme_post_service.dart';
 import 'package:yanyana_p/core/services/matching_engine.dart';
 import 'package:yanyana_p/core/services/notification_service.dart';
@@ -24,6 +25,7 @@ import 'package:yanyana_p/shared/models/chat_thread.dart';
 import 'package:yanyana_p/shared/models/community_post.dart';
 import 'package:yanyana_p/shared/models/community_room.dart';
 import 'package:yanyana_p/shared/models/dertlesme_post.dart';
+import 'package:yanyana_p/shared/models/post_comment.dart';
 import 'package:yanyana_p/shared/models/emergency_request.dart';
 import 'package:yanyana_p/shared/models/notification_model.dart';
 import 'package:yanyana_p/shared/models/success_story.dart';
@@ -63,6 +65,8 @@ class BackendOrchestrator {
   final ChatThreadService chatThreadService = ChatThreadService.instance;
   final DertlesmePostService dertlesmePostService =
       DertlesmePostService.instance;
+  final DertlesmeCommentService dertlesmeCommentService =
+      DertlesmeCommentService.instance;
   final PhysioLogService physioLogService = PhysioLogService.instance;
 
   late final RequestManager requestManager;
@@ -220,6 +224,7 @@ class BackendOrchestrator {
       'helper': 75,
       'invisible_warrior': 30,
       'physio_streak': 100,
+      'dertlesen': 30,
     };
     return map[badgeId] ?? 10;
   }
@@ -228,7 +233,7 @@ class BackendOrchestrator {
   Stream<List<DertlesmePost>> streamDertlesmePosts() =>
       dertlesmePostService.streamPosts();
 
-  Future<void> addDertlesmePost({
+  Future<bool> addDertlesmePost({
     required String body,
     required String category,
     required bool isAnonymous,
@@ -242,12 +247,38 @@ class BackendOrchestrator {
       body: body,
       category: category,
     );
-    // İlk dertleşme gönderisi rozeti (ilk paylaşım)
-    await awardBadge('first_post').catchError((e) { print('Badge error: $e'); return user!; });
+    // İlk dertleşme gönderisi rozeti
+    bool earned = false;
+    if (!user.badges.contains('dertlesen')) {
+      await awardBadge('dertlesen').catchError((e) { print('Badge error: $e'); return user!; });
+      earned = true;
+    }
+    return earned;
   }
 
   Future<void> addDertlesmeReaction(String postId, String emoji) =>
       dertlesmePostService.addReaction(postId: postId, emoji: emoji);
+
+  // ── Dertleşme Yorumları ────────────────────────────────────
+  Stream<List<PostComment>> streamDertlesmeComments(String postId) =>
+      dertlesmeCommentService.streamComments(postId);
+
+  Future<void> addDertlesmeComment({
+    required String postId,
+    required String text,
+  }) async {
+    final user = authService.currentUser;
+    if (user == null) throw StateError('Oturum açmanız gerekiyor.');
+    await dertlesmeCommentService.addComment(
+      postId: postId,
+      authorId: user.id,
+      authorName: user.name,
+      text: text,
+    );
+  }
+
+  Future<int> getDertlesmeCommentCount(String postId) =>
+      dertlesmeCommentService.getCommentCount(postId);
 
   // ── Fizik Tedavi Logu ─────────────────────────────────────
   Future<bool> logPhysioToday() async {

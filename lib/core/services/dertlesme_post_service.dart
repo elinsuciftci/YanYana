@@ -24,6 +24,16 @@ class DertlesmePostService {
         .map((snap) => snap.docs.map(_fromDoc).toList());
   }
 
+  // ── Kullanıcının gönderi olup olmadığını kontrol et ────
+  Future<bool> hasPosted(String authorId) async {
+    try {
+      final snap = await _col.where('authorId', isEqualTo: authorId).limit(1).get();
+      return snap.docs.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ── Gönderi ekle ───────────────────────────────────────
   Future<void> addPost({
     required String authorId,
