@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:yanyana_p/core/services/backend_orchestrator.dart';
+import 'package:yanyana_p/core/utils/content_report_action.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/features/rooms/room_detail_page.dart';
@@ -462,12 +463,33 @@ class _CommunityPageState extends State<CommunityPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          p.title,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: YanYanaColors.textDark,
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                p.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: YanYanaColors.textDark,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Şikayet et',
+                              icon: const Icon(
+                                Icons.flag_outlined,
+                                size: 20,
+                                color: YanYanaColors.textMuted,
+                              ),
+                              onPressed: () => ContentReportAction.run(
+                                context,
+                                contentKind: 'topluluk gönderisi',
+                                targetId: p.id,
+                                preview: p.title,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(

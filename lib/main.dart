@@ -5,7 +5,11 @@ import 'package:yanyana_p/core/services/backend_orchestrator.dart';
 import 'package:yanyana_p/core/services/profile_service.dart';
 import 'package:yanyana_p/features/admin/admin_dashboard_page.dart';
 import 'package:yanyana_p/features/admin/moderator_dashboard_page.dart';
+import 'package:yanyana_p/core/auth/account_approval_guard.dart';
 import 'package:yanyana_p/features/auth/login_page.dart';
+import 'package:yanyana_p/core/auth/email_verification_guard.dart';
+import 'package:yanyana_p/features/auth/pending_approval_screen.dart';
+import 'package:yanyana_p/features/auth/widgets/email_verification_pending_page.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 
 void main() {
@@ -150,7 +154,7 @@ class _SignedInShellState extends State<_SignedInShell> {
       var profile = await ProfileService.instance.getProfile(fb.uid);
       if (profile == null) {
         final provider =
-            fb.providerData.isNotEmpty ? fb.providerData.first.providerId : 'email';
+            fb.providerData.isNotEmpty ? fb.providerData.first.providerId : 'email';//Google,mail_passsword?
         await ProfileService.instance.ensureUserDocument(fb, provider: provider);
       }
       await AuthService.instance.refreshCurrentUser();
@@ -163,8 +167,22 @@ class _SignedInShellState extends State<_SignedInShell> {
   Widget _homeForRole() {
     final user = AuthService.instance.currentUser;
     if (user == null) return const LoginPage();
+
+    if (EmailVerificationGuard.needsEmailVerification) {
+      return const EmailVerificationPendingPage();
+    }
+
     if (user.isAdmin) return const AdminDashboardPage();
     if (user.isModerator) return const ModeratorDashboardPage();
+
+    if (AccountApprovalGuard.isPendingApproval(user)) {
+      return PendingApprovalScreen(
+        onApproved: () {
+          setState(() => _profileFuture = _loadProfile());
+        },
+      );
+    }
+
     return const MainPage();
   }
 

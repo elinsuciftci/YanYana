@@ -1,16 +1,50 @@
-# yanyana_p
+# YanYana
 
-A new Flutter project.
+Erişilebilir destek ve topluluk platformu — Flutter + Firebase ile geliştirilmiş mezuniyet projesi.
 
-## Getting Started
+## Amaç
 
-This project is a starting point for a Flutter application.
+YanYana; engelli bireyler, gönüllüler, işletmeler ve topluluk üyelerini bir araya getirerek SOS acil destek, güvenilir kişi / güvenli arama, erişilebilirlik haritası, topluluk odaları ve profil tamamlama gibi özellikler sunar.
 
-A few resources to get you started if this is your first Flutter project:
+## Sorumlu modüller (öğrenci kapsamı)
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- **Giriş / Kayıt / Kimlik doğrulama** — `lib/features/auth/`
+- **Ana sayfa paneli** — `lib/features/home/home_page.dart`
+- **Alt navigasyon kabuğu** — `lib/features/home/main_page.dart`
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Teknolojiler
+
+- Flutter 3.x
+- Firebase Authentication (e-posta/şifre, Google)
+- Cloud Firestore
+- `BackendOrchestrator` ile istemci tarafı servis koordinasyonu
+- SharedPreferences (cihazda son giriş e-postaları)
+
+## Kurulum
+
+```bash
+cd YanYana2026V1
+flutter pub get
+flutterfire configure   # Firebase yapılandırması
+flutter run
+```
+
+## Testler
+
+```bash
+flutter test
+flutter analyze
+```
+
+## MVP sınırlamaları
+
+- Güvenli arama ve bazı acil işlemler **sistemde kayıt altına alınır**; gerçek SMS/telefon araması otomatik başlatılmayabilir.
+- Gönüllü eşleştirme skor modeli örnek (seed) veri ile çalışır; üretimde Firestore + Cloud Functions ile genişletilebilir.
+
+## Öne çıkan özellikler
+
+- E-posta doğrulama akışı ve kritik işlem kısıtları
+- Canlı şifre gücü göstergesi (kayıt)
+- Cihazda saklanan e-posta önerileri (sunucuda e-posta araması yok)
+- Ana sayfada güvenlik durumu kartı ve öncelikli öneriler
+- SOS ile konum paylaşımı (izin varsa)

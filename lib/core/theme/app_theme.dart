@@ -108,6 +108,8 @@ class YanYanaTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
 
   const YanYanaTextField({
     super.key,
@@ -119,6 +121,8 @@ class YanYanaTextField extends StatelessWidget {
     this.suffixIcon,
     this.keyboardType = TextInputType.text,
     this.validator,
+    this.autofillHints,
+    this.textInputAction,
   });
 
   @override
@@ -128,6 +132,8 @@ class YanYanaTextField extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       validator: validator,
+      autofillHints: autofillHints,
+      textInputAction: textInputAction,
       style: const TextStyle(
         color: YanYanaColors.textDark,
         fontSize: 15,

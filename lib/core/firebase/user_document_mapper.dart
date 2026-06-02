@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:yanyana_p/core/constants/role_constants.dart';
+import 'package:yanyana_p/core/firebase/user_approval_defaults.dart';
 import 'package:yanyana_p/shared/models/app_user.dart';
 
 class UserDocumentMapper {
@@ -56,13 +57,15 @@ class UserDocumentMapper {
             ?.map((e) => e.toString())
             .toList() ??
         const [];
+    final userType = AppUserType.normalize(data['userType'] as String?);
     return AppUser(
       id: uid,
       name: data['name'] as String? ?? '',
       email: data['email'] as String? ?? '',
       photoURL: data['photoURL'] as String? ?? '',
       provider: data['provider'] as String? ?? 'email',
-      userType: AppUserType.normalize(data['userType'] as String?),
+      userType: userType,
+      isApproved: UserApprovalDefaults.fromFirestoreData(data, userType),
       authRole: AppAuthRole.normalize(data['role'] as String?),
       volunteerStatus:
           VolunteerStatus.normalize(data['volunteerStatus'] as String?),
@@ -113,8 +116,6 @@ class UserDocumentMapper {
     String? businessLocation,
     String? businessPhone,
     List<String>? businessFacilities,
-    List<String>? badges,
-    int? points,
   }) {
     final map = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -143,8 +144,6 @@ class UserDocumentMapper {
     if (businessFacilities != null) {
       map['businessFacilities'] = businessFacilities;
     }
-    if (badges != null) map['badges'] = badges;
-    if (points != null) map['points'] = points;
     return map;
   }
 }

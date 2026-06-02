@@ -22,6 +22,11 @@ String firebaseAuthErrorMessage(Object error) {
         return 'İnternet bağlantısı yok veya Firebase\'e ulaşılamıyor.';
       case 'too-many-requests':
         return 'Çok fazla deneme. Lütfen bir süre sonra tekrar deneyin.';
+      case 'unauthorized-continue-uri':
+      case 'invalid-continue-uri':
+        return 'Doğrulama e-postası gönderilemedi (Web yönlendirme hatası). '
+            'Firebase Console > Authentication > Settings > Authorized domains '
+            'altına kullandığınız domaini ekleyin (ör. localhost).';
       case 'missing-email':
         return 'E-posta adresi girin.';
       case 'invalid-action-code':

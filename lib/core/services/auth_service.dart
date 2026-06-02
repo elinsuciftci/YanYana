@@ -4,7 +4,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:yanyana_p/core/constants/role_constants.dart';
 import 'package:yanyana_p/core/firebase/firebase_auth_errors.dart';
 import 'package:yanyana_p/core/services/profile_service.dart';
+import 'package:yanyana_p/core/services/recent_accounts_service.dart';
 import 'package:yanyana_p/core/services/volunteer_service.dart';
+import 'package:yanyana_p/core/utils/app_utils.dart';
+import 'package:yanyana_p/core/utils/registration_admin_notify.dart';
 import 'package:yanyana_p/shared/models/app_user.dart';
 
 class AuthException implements Exception {
@@ -77,6 +80,8 @@ class AuthService {
       if (authEmail != null) {
         await ProfileService.instance.updateEmail(uid, authEmail);
       }
+
+      await RecentAccountsService.instance.saveEmail(trimmedEmail);
       
       _appUser = await ProfileService.instance.getProfile(uid);
       _appUser ??= await ProfileService.instance.ensureUserDocument(cred.user!);
@@ -108,6 +113,10 @@ class AuthService {
     if (password.length < 8) {
       throw AuthException('Şifre en az 8 karakter olmalıdır.');
     }
+    final passwordError = AppUtils.validateRegisterPassword(password);
+    if (passwordError != null) {
+      throw AuthException(passwordError);
+    }
 
     final userType = _userTypeFromIntent(registerIntent);
     final volunteerStatus = registerIntent == RegisterIntent.volunteerApply
@@ -120,6 +129,15 @@ class AuthService {
         password: password,
       );
       final uid = cred.user!.uid;
+
+      try {
+        await cred.user!.sendEmailVerification();
+      } catch (e) {
+        // Kullanıcı oluşturuldu ama e-posta gönderimi başarısızsa,
+        // kullanıcıyı doğru yönlendirebilmek için hatayı görünür kıl.
+        throw AuthException(firebaseAuthErrorMessage(e));
+      }
+
       await ProfileService.instance.createUserDocument(
         uid: uid,
         email: trimmedEmail,
@@ -142,13 +160,21 @@ class AuthService {
         );
       }
 
+      await RegistrationAdminNotify.maybeNotifyPendingApproval(
+        userId: uid,
+        userName: name,
+        userType: userType,
+      );
+
       _appUser = await ProfileService.instance.getProfile(uid);
+      await RecentAccountsService.instance.saveEmail(trimmedEmail);
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
     }
   }
 
+  /// Always succeeds from caller's perspective (prevents email enumeration).
   Future<void> sendPasswordResetEmail(String email) async {
     final trimmedEmail = _normalizeEmail(email);
     if (trimmedEmail.isEmpty) {
@@ -156,10 +182,28 @@ class AuthService {
     }
     try {
       await _auth.sendPasswordResetEmail(email: trimmedEmail);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'invalid-email') {
+        return;
+      }
+      throw AuthException(firebaseAuthErrorMessage(e));
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
     }
   }
+
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) throw AuthException('Oturum açılmamış.');
+    if (user.emailVerified) return;
+    try {
+      await user.sendEmailVerification();
+    } catch (e) {
+      throw AuthException(firebaseAuthErrorMessage(e));
+    }
+  }
+
+  bool get isEmailVerified => _auth.currentUser?.emailVerified ?? false;
 
   Future<AppUser> signInWithGoogle({
     String registerIntent = RegisterIntent.regularUser,
@@ -202,6 +246,11 @@ class AuthService {
             reason: 'Google kayıt — gönüllü başvurusu',
           );
         }
+        await RegistrationAdminNotify.maybeNotifyPendingApproval(
+          userId: fbUser.uid,
+          userName: fbUser.displayName ?? 'Kullanıcı',
+          userType: userType,
+        );
       } else {
         await ProfileService.instance.createUserDocumentIfNeeded(
           firebaseUser: fbUser,
@@ -214,6 +263,10 @@ class AuthService {
           fbUser,
           provider: 'google',
         );
+      final googleEmail = fbUser.email;
+      if (googleEmail != null && googleEmail.isNotEmpty) {
+        await RecentAccountsService.instance.saveEmail(googleEmail);
+      }
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
@@ -255,14 +308,44 @@ class AuthService {
     }
   }
 
-  Future<void> signOut() async {
-    if (!kIsWeb) {
-      try {
-        await _googleSignIn.signOut();
-      } catch (_) {}
+  /// Firebase Anonymous Auth — misafir / acil yardım öncesi sınırlı oturum.
+  Future<AppUser> signInAnonymouslyAsGuest() async {
+    try {
+      final cred = await _auth.signInAnonymously();
+      final fbUser = cred.user!;
+      await ProfileService.instance.createUserDocumentIfNeeded(
+        firebaseUser: fbUser,
+        provider: 'anonymous',
+      );
+      _appUser = await ProfileService.instance.getProfile(fbUser.uid);
+      _appUser ??= await ProfileService.instance.ensureUserDocument(
+        fbUser,
+        provider: 'anonymous',
+      );
+      return _appUser!;
+    } catch (e) {
+      throw AuthException(
+        'Misafir girişi kullanılamıyor. Firebase Console\'da Anonim girişi '
+        'etkinleştirin veya normal kayıt olun.',
+      );
     }
+  }
+
+  Future<void> signOut() async {
+    final usedGoogle = _auth.currentUser?.providerData
+            .any((p) => p.providerId == 'google.com') ??
+        false;
+
     await _auth.signOut();
     _appUser = null;
+
+    if (!kIsWeb && usedGoogle) {
+      try {
+        await _googleSignIn
+            .signOut()
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
   }
 
   static String _userTypeFromIntent(String intent) {

@@ -1,10 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:yanyana_p/core/constants/role_constants.dart';
+import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:yanyana_p/core/services/auth_service.dart';
 import 'package:yanyana_p/core/services/backend_orchestrator.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
+import 'package:yanyana_p/core/utils/app_utils.dart';
+import 'package:yanyana_p/core/utils/password_strength.dart';
+import 'package:yanyana_p/features/auth/legal_document_page.dart';
+import 'package:yanyana_p/features/auth/widgets/account_type_selector.dart';
+import 'package:yanyana_p/features/auth/widgets/auth_intro_benefits.dart';
+import 'package:yanyana_p/features/auth/widgets/auth_trust_message.dart';
 import 'package:yanyana_p/features/auth/widgets/forgot_password_dialog.dart';
-import 'package:yanyana_p/features/auth/widgets/registered_email_field.dart';
+import 'package:yanyana_p/features/auth/widgets/password_strength_indicator.dart';
+import 'package:yanyana_p/features/auth/widgets/auth_scroll_behavior.dart';
+import 'package:yanyana_p/features/auth/widgets/auth_typography.dart';
+import 'package:yanyana_p/features/auth/widgets/recent_email_field.dart';
+import 'package:yanyana_p/features/home/home_elevation.dart';
+import 'package:yanyana_p/features/auth/services/biometric_auth_helper.dart';
+import 'package:yanyana_p/core/services/admin_notification_trigger.dart';
+import 'package:yanyana_p/features/auth/services/threat_mode_service.dart';
+import 'package:yanyana_p/features/auth/widgets/login_emergency_sos_bar.dart';
+import 'package:yanyana_p/features/auth/widgets/login_map_background.dart';
+import 'package:yanyana_p/core/services/recent_accounts_service.dart';
+import 'package:yanyana_p/features/home/widgets/scale_tap_wrapper.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -31,48 +49,100 @@ class _LoginPageState extends State<LoginPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final theme = Theme.of(context).copyWith(
+      scrollbarTheme: const ScrollbarThemeData(
+        thumbVisibility: WidgetStatePropertyAll(false),
+        trackVisibility: WidgetStatePropertyAll(false),
+      ),
+    );
+
+    return Theme(
+      data: theme,
+      child: Scaffold(
       backgroundColor: YanYanaColors.background,
-      body: SafeArea(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const LoginMapBackground(),
+          SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: _buildHeader(),
+            Flexible(
+              flex: 0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildHeader(compact: true),
+                    const SizedBox(height: 8),
+                    const AuthIntroBenefits(),
+                  ],
+                ),
+              ),
             ),
             _buildTabBar(),
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _LoginForm(tabController: _tabController),
-                  _RegisterForm(tabController: _tabController),
-                ],
+              child: ScrollConfiguration(
+                behavior: const AuthScrollBehavior(),
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    AutofillGroup(
+                      child: _LoginForm(tabController: _tabController),
+                    ),
+                    AutofillGroup(
+                      child: _RegisterForm(tabController: _tabController),
+                    ),
+                  ],
+                ),
               ),
+            ),
+            LoginEmergencySosBar(
+              loading: false,
+              onGuestContinue: () async {
+                try {
+                  await BackendOrchestrator.instance.authService
+                      .signInAnonymouslyAsGuest();
+                } on AuthException catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.message)),
+                  );
+                }
+              },
             ),
             _buildFooter(),
           ],
         ),
       ),
+        ],
+      ),
+    ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({bool compact = false}) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+      margin: EdgeInsets.only(top: compact ? 4 : 10),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        compact ? 18 : 28,
+        24,
+        compact ? 18 : 28,
+      ),
       decoration: BoxDecoration(
         gradient: primaryGradient,
         borderRadius: BorderRadius.circular(32),
-        boxShadow: YanYanaShadows.card,
+        boxShadow: HomeElevation.card,
       ),
       child: Column(
         children: [
           Container(
-            width: 86,
-            height: 86,
+            width: compact ? 64 : 86,
+            height: compact ? 64 : 86,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.22),
               shape: BoxShape.circle,
@@ -81,31 +151,25 @@ class _LoginPageState extends State<LoginPage>
                 width: 2,
               ),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.diversity_1_rounded,
               color: Colors.white,
-              size: 44,
+              size: compact ? 32 : 44,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'YanYana',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 36,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.8,
-            ),
-          ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 10 : 16),
           Text(
-            'Erişilebilir destek ve topluluk platformu',
+            'YanYana',
+            style: AuthTypography.brandTitle.copyWith(
+              fontSize: compact ? 28 : 32,
+            ),
+          ),
+          SizedBox(height: compact ? 6 : 8),
+          Text(
+            'Birlikte daha erişilebilir bir hayat.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 14,
-              height: 1.4,
-              fontWeight: FontWeight.w500,
+            style: AuthTypography.brandSubtitle.copyWith(
+              color: Colors.white.withValues(alpha: 0.92),
             ),
           ),
         ],
@@ -134,13 +198,13 @@ class _LoginPageState extends State<LoginPage>
           indicatorSize: TabBarIndicatorSize.tab,
           labelColor: Colors.white,
           unselectedLabelColor: YanYanaColors.textMuted,
-          labelStyle: const TextStyle(
+          labelStyle: AuthTypography.tabLabel.copyWith(
             fontWeight: FontWeight.w800,
-            fontSize: 15,
+            color: Colors.white,
           ),
-          unselectedLabelStyle: const TextStyle(
+          unselectedLabelStyle: AuthTypography.tabLabel.copyWith(
             fontWeight: FontWeight.w600,
-            fontSize: 15,
+            color: YanYanaColors.textMuted,
           ),
           dividerColor: Colors.transparent,
           tabs: const [
@@ -155,14 +219,50 @@ class _LoginPageState extends State<LoginPage>
   Widget _buildFooter() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12, top: 4),
-      child: Text(
-        'Gizlilik Politikası · Kullanım Koşulları',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: YanYanaColors.textMuted.withValues(alpha: 0.7),
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton(
+            onPressed: () => LegalDocumentPage.openPrivacy(context),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Gizlilik Politikası',
+              style: TextStyle(
+                color: YanYanaColors.textMuted.withValues(alpha: 0.85),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            '·',
+            style: TextStyle(
+              color: YanYanaColors.textMuted.withValues(alpha: 0.5),
+              fontSize: 12,
+            ),
+          ),
+          TextButton(
+            onPressed: () => LegalDocumentPage.openTerms(context),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Kullanım Koşulları',
+              style: TextStyle(
+                color: YanYanaColors.textMuted.withValues(alpha: 0.85),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -184,6 +284,71 @@ class _LoginFormState extends State<_LoginForm> {
 
   bool _obscure = true;
   bool _loading = false;
+  bool _biometricAvailable = false;
+  IconData _biometricIcon = Icons.fingerprint_rounded;
+
+  @override
+  void initState() {
+    super.initState();
+    _initBiometric();
+  }
+
+  Future<void> _initBiometric() async {
+    final available = await BiometricAuthHelper.isAvailable();
+    final type = await BiometricAuthHelper.preferredType();
+    if (!mounted) return;
+    setState(() {
+      _biometricAvailable = available;
+      if (type == BiometricType.face) {
+        _biometricIcon = Icons.face_rounded;
+      }
+    });
+  }
+
+  Future<void> _biometricUnlock() async {
+    if (!_biometricAvailable) {
+      _showMessage(
+        'Bu cihazda biyometrik giriş desteklenmiyor.',
+        error: true,
+      );
+      return;
+    }
+    final ok = await BiometricAuthHelper.authenticate();
+    if (!mounted) return;
+    if (!ok) {
+      _showMessage('Biyometrik doğrulama başarısız.', error: true);
+      return;
+    }
+    final recent = await RecentAccountsService.instance.getRecentEmails();
+    if (!mounted) return;
+    if (recent.isNotEmpty) {
+      _emailCtrl.text = recent.first;
+      _showMessage(
+        'Doğrulandı. Kayıtlı e-posta dolduruldu; şifrenizi girin.',
+      );
+    } else {
+      _showMessage(
+        'Doğrulandı. Lütfen e-posta ve şifrenizi girin.',
+      );
+    }
+  }
+
+  Future<void> _guestSignIn() async {
+    setState(() => _loading = true);
+    try {
+      await BackendOrchestrator.instance.authService.signInAnonymouslyAsGuest();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _showMessage('Misafir olarak devam ediyorsunuz.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      final msg = e is AuthException
+          ? e.message
+          : 'Misafir girişi yapılamadı.';
+      _showMessage(msg, error: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -226,7 +391,7 @@ class _LoginFormState extends State<_LoginForm> {
     );
     if (sent == true && mounted) {
       _showMessage(
-        'Şifre sıfırlama bağlantısı e-postanıza gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.',
+        'Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.',
       );
     }
   }
@@ -234,14 +399,33 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Web: tam e-postanın DOM'a yazılması ve Chrome şifre kaydı için.
+    FocusScope.of(context).unfocus();
+    await Future<void>.delayed(Duration.zero);
+
     setState(() => _loading = true);
 
     try {
+      final password = _passCtrl.text;
+      if (ThreatModeService.isDuressPassword(password)) {
+        ThreatModeService.instance.activate();
+        await AdminNotificationTrigger.instance.notifyEmergencySignal(
+          detail: 'Tehdit şifresi (9999) ile giriş.',
+        );
+        await BackendOrchestrator.instance.authService
+            .signInAnonymouslyAsGuest();
+        if (!mounted) return;
+        setState(() => _loading = false);
+        return;
+      }
+
+      ThreatModeService.instance.deactivate();
       await BackendOrchestrator.instance.authService.signInWithEmailAndPassword(
         _emailCtrl.text.trim(),
-        _passCtrl.text,
+        password,
       );
       if (!mounted) return;
+      TextInput.finishAutofillContext(shouldSave: true);
       setState(() => _loading = false);
     } catch (e) {
       if (!mounted) return;
@@ -253,17 +437,59 @@ class _LoginFormState extends State<_LoginForm> {
     }
   }
 
+  Widget _googleButton(VoidCallback? onPressed) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 50),
+        backgroundColor: YanYanaColors.surface,
+        side: const BorderSide(color: YanYanaColors.border, width: 1.2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+      ).copyWith(
+        overlayColor: WidgetStateProperty.all(
+          Colors.black.withValues(alpha: 0.05),
+        ),
+      ),
+      icon: Icon(
+        Icons.g_mobiledata_rounded,
+        size: 28,
+        color: YanYanaColors.textDark.withValues(alpha: 0.85),
+      ),
+      label: const Text(
+        'Google ile devam et',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          color: YanYanaColors.textDark,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RegisteredEmailField(controller: _emailCtrl),
+    return ScrollConfiguration(
+      behavior: const AuthScrollBehavior(),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Form(
+      key: _formKey,
+      child: IgnorePointer(
+        ignoring: _loading,
+        child: Opacity(
+          opacity: _loading ? 0.65 : 1,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+            RecentEmailField(
+              controller: _emailCtrl,
+              forLogin: true,
+            ),
             const SizedBox(height: 16),
             YanYanaTextField(
               controller: _passCtrl,
@@ -271,25 +497,41 @@ class _LoginFormState extends State<_LoginForm> {
               hint: 'Şifrenizi girin',
               icon: Icons.lock_outline_rounded,
               obscureText: _obscure,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  color: YanYanaColors.textMuted,
-                  size: 20,
-                ),
-                onPressed: () => setState(() => _obscure = !_obscure),
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_biometricAvailable)
+                    Semantics(
+                      button: true,
+                      label: 'Biyometrik giriş',
+                      child: IconButton(
+                        icon: Icon(
+                          _biometricIcon,
+                          color: YanYanaColors.primary,
+                          size: 22,
+                        ),
+                        onPressed: _loading ? null : _biometricUnlock,
+                      ),
+                    ),
+                  Semantics(
+                    button: true,
+                    label: _obscure ? 'Şifreyi göster' : 'Şifreyi gizle',
+                    child: IconButton(
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: YanYanaColors.textMuted,
+                        size: 20,
+                      ),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                ],
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty) {
-                  return 'Şifre boş bırakılamaz';
-                }
-                if (v.length < 8) {
-                  return 'Şifre en az 8 karakter olmalı';
-                }
-                return null;
-              },
+              validator: AppUtils.validateLoginPassword,
             ),
             const SizedBox(height: 10),
             Align(
@@ -298,9 +540,9 @@ class _LoginFormState extends State<_LoginForm> {
                 onPressed: _loading ? null : _openForgotPassword,
                 style: TextButton.styleFrom(
                   foregroundColor: YanYanaColors.primary,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
                 child: const Text(
                   'Şifremi Unuttum',
@@ -311,37 +553,48 @@ class _LoginFormState extends State<_LoginForm> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             Semantics(
               button: true,
               label: 'Giriş Yap',
-              child: GradientButton(
-                label: 'Giriş Yap',
-                icon: Icons.arrow_forward_rounded,
-                isLoading: _loading,
-                onPressed: _login,
+              child: ScaleTapWrapper(
+                onTap: _loading ? null : _login,
+                enableRipple: false,
+                borderRadius: BorderRadius.circular(18),
+                child: GradientButton(
+                  label: 'Giriş Yap',
+                  icon: Icons.arrow_forward_rounded,
+                  isLoading: _loading,
+                  onPressed: _login,
+                ),
               ),
             ),
-            const SizedBox(height: 14),
-            Semantics(
-              button: true,
-              label: 'Google ile devam et',
-              child: OutlinedButton.icon(
-                onPressed: _loading ? null : _signInWithGoogle,
-                icon: const Icon(Icons.login_rounded, size: 22),
-                label: const Text(
-                  'Google ile devam et',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: _loading ? null : _guestSignIn,
+                child: Text(
+                  'Misafir Girişi / Anonim Devam Et',
+                  style: AuthTypography.link.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 8),
+            Semantics(
+              button: true,
+              label: 'Google ile devam et',
+              child: ScaleTapWrapper(
+                onTap: _loading ? null : _signInWithGoogle,
+                borderRadius: BorderRadius.circular(14),
+                child: _googleButton(null),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const AuthTrustMessage(),
+            const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -365,7 +618,10 @@ class _LoginFormState extends State<_LoginForm> {
                 ),
               ],
             ),
-          ],
+              ],
+            ),
+        ),
+      ),
         ),
       ),
     );
@@ -396,11 +652,31 @@ class _RegisterFormState extends State<_RegisterForm> {
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _loading = false;
+  bool _acceptedTerms = false;
 
   String _registerIntent = RegisterIntent.regularUser;
+  PasswordStrength _passwordStrength = PasswordStrength.evaluate('');
+
+  bool get _passwordsMatch =>
+      _confirmCtrl.text.isNotEmpty && _confirmCtrl.text == _passCtrl.text;
+
+  @override
+  void initState() {
+    super.initState();
+    _passCtrl.addListener(_onPasswordFieldsChanged);
+    _confirmCtrl.addListener(_onPasswordFieldsChanged);
+  }
+
+  void _onPasswordFieldsChanged() {
+    setState(() {
+      _passwordStrength = PasswordStrength.evaluate(_passCtrl.text);
+    });
+  }
 
   @override
   void dispose() {
+    _passCtrl.removeListener(_onPasswordFieldsChanged);
+    _confirmCtrl.removeListener(_onPasswordFieldsChanged);
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -423,6 +699,13 @@ class _RegisterFormState extends State<_RegisterForm> {
   }
 
   Future<void> _signInWithGoogle() async {
+    if (!_acceptedTerms) {
+      _showMessage(
+        'Devam etmek için kullanım koşullarını ve gizlilik politikasını kabul etmelisiniz.',
+        error: true,
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
       await BackendOrchestrator.instance.authService.signInWithGoogle(
@@ -442,6 +725,13 @@ class _RegisterFormState extends State<_RegisterForm> {
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!_acceptedTerms) {
+      _showMessage(
+        'Devam etmek için kullanım koşullarını ve gizlilik politikasını kabul etmelisiniz.',
+        error: true,
+      );
+      return;
+    }
 
     setState(() => _loading = true);
 
@@ -458,6 +748,9 @@ class _RegisterFormState extends State<_RegisterForm> {
       );
       if (!mounted) return;
       setState(() => _loading = false);
+      _showMessage(
+        'Kayıt tamamlandı. Doğrulama e-postası gönderildi (spam klasörünü de kontrol edin).',
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -468,73 +761,111 @@ class _RegisterFormState extends State<_RegisterForm> {
     }
   }
 
+  Widget _googleButton(VoidCallback? onPressed) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 50),
+        backgroundColor: YanYanaColors.surface,
+        side: const BorderSide(color: YanYanaColors.border, width: 1.2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+      ).copyWith(
+        overlayColor: WidgetStateProperty.all(
+          Colors.black.withValues(alpha: 0.05),
+        ),
+      ),
+      icon: Icon(
+        Icons.g_mobiledata_rounded,
+        size: 28,
+        color: YanYanaColors.textDark.withValues(alpha: 0.85),
+      ),
+      label: const Text(
+        'Google ile devam et',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          color: YanYanaColors.textDark,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return ScrollConfiguration(
+      behavior: const AuthScrollBehavior(),
+      child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Form(
         key: _formKey,
-        child: Column(
+        child: IgnorePointer(
+          ignoring: _loading,
+          child: Opacity(
+            opacity: _loading ? 0.65 : 1,
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Hesap türü',
-              style: TextStyle(
-                color: YanYanaColors.textMuted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+            AccountTypeSelector(
+              selected: _registerIntent,
+              enabled: !_loading,
+              onChanged: (v) {
+                if (v == _registerIntent) return;
+                setState(() => _registerIntent = v);
+              },
             ),
-            const SizedBox(height: 10),
-            _RoleChip(
-              label: AppUserType.label(AppUserType.disabledUser),
-              icon: Icons.accessibility_new_rounded,
-              selected: _registerIntent == RegisterIntent.disabledUser,
-              color: YanYanaColors.primary,
-              onTap: () => setState(
-                () => _registerIntent = RegisterIntent.disabledUser,
+            if (_registerIntent == RegisterIntent.volunteerApply) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: YanYanaColors.secondary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: YanYanaColors.secondary.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: YanYanaColors.secondary,
+                      size: 22,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Gönüllü başvurun alınacaktır. Yönetici onayından sonra '
+                        'gönüllü özellikleri açılır; onay öncesi bazı işlemler sınırlı olabilir.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: YanYanaColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            _RoleChip(
-              label: 'Engelli Dostu İşletmeyim',
-              icon: Icons.storefront_rounded,
-              selected: _registerIntent == RegisterIntent.business,
-              color: YanYanaColors.sos,
-              onTap: () => setState(
-                () => _registerIntent = RegisterIntent.business,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _RoleChip(
-              label: 'Gönüllü olmak istiyorum',
-              icon: Icons.volunteer_activism_rounded,
-              selected: _registerIntent == RegisterIntent.volunteerApply,
-              color: YanYanaColors.secondary,
-              onTap: () => setState(
-                () => _registerIntent = RegisterIntent.volunteerApply,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _RoleChip(
-              label: AppUserType.label(AppUserType.regularUser),
-              icon: Icons.person_outline_rounded,
-              selected: _registerIntent == RegisterIntent.regularUser,
-              color: YanYanaColors.accentPurple,
-              onTap: () => setState(
-                () => _registerIntent = RegisterIntent.regularUser,
-              ),
-            ),
+            ],
             const SizedBox(height: 16),
             YanYanaTextField(
               controller: _nameCtrl,
               label: _registerIntent == RegisterIntent.business ? 'İşletme Adı' : 'Ad Soyad',
               hint: _registerIntent == RegisterIntent.business ? 'İşletmenizin adını girin' : 'Adınızı girin',
               icon: _registerIntent == RegisterIntent.business ? Icons.storefront_rounded : Icons.person_outline_rounded,
+              autofillHints: const [AutofillHints.name],
               validator: (v) {
+                if (_registerIntent == RegisterIntent.business) {
+                  return AppUtils.validateBusinessName(v);
+                }
                 if (v == null || v.trim().isEmpty) {
-                  return _registerIntent == RegisterIntent.business ? 'İşletme adı boş bırakılamaz' : 'Ad soyad boş bırakılamaz';
+                  return 'Ad soyad boş bırakılamaz';
                 }
                 return null;
               },
@@ -546,12 +877,8 @@ class _RegisterFormState extends State<_RegisterForm> {
                 label: 'İşletme Sahibinin Adı Soyadı',
                 hint: 'İşletme sahibinin adını girin',
                 icon: Icons.person_outline_rounded,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'İşletme sahibi boş bırakılamaz';
-                  }
-                  return null;
-                },
+                autofillHints: const [AutofillHints.name],
+                validator: AppUtils.validateBusinessOwner,
               ),
               const SizedBox(height: 12),
               YanYanaTextField(
@@ -559,12 +886,7 @@ class _RegisterFormState extends State<_RegisterForm> {
                 label: 'İşletme Açık Adresi',
                 hint: 'Adresinizi girin',
                 icon: Icons.location_on_outlined,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Adres boş bırakılamaz';
-                  }
-                  return null;
-                },
+                validator: AppUtils.validateBusinessAddress,
               ),
               const SizedBox(height: 12),
               YanYanaTextField(
@@ -572,44 +894,54 @@ class _RegisterFormState extends State<_RegisterForm> {
                 label: 'İşletme İletişim Numarası',
                 hint: 'Telefon numaranızı girin',
                 icon: Icons.phone_outlined,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'İletişim numarası boş bırakılamaz';
-                  }
-                  return null;
-                },
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                validator: AppUtils.validateBusinessPhone,
               ),
             ],
             const SizedBox(height: 12),
-            RegisteredEmailField(controller: _emailCtrl),
+            YanYanaTextField(
+              controller: _emailCtrl,
+              label: 'E-posta',
+              hint: 'ornek@mail.com',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              validator: AppUtils.validateEmailField,
+            ),
             const SizedBox(height: 12),
             YanYanaTextField(
               controller: _passCtrl,
               label: 'Şifre',
-              hint: 'En az 8 karakter',
+              hint: 'En az 8 karakter, 1 büyük harf, 1 sembol, 1 rakam',
               icon: Icons.lock_outline_rounded,
               obscureText: _obscurePass,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePass
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  color: YanYanaColors.textMuted,
-                  size: 20,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              suffixIcon: Semantics(
+                button: true,
+                label: _obscurePass ? 'Şifreyi göster' : 'Şifreyi gizle',
+                child: IconButton(
+                  icon: Icon(
+                    _obscurePass
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: YanYanaColors.textMuted,
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    setState(() => _obscurePass = !_obscurePass);
+                  },
                 ),
-                onPressed: () {
-                  setState(() => _obscurePass = !_obscurePass);
-                },
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty) {
-                  return 'Şifre boş bırakılamaz';
-                }
-                if (v.length < 8) {
-                  return 'Şifre en az 8 karakter olmalı';
-                }
-                return null;
-              },
+              validator: AppUtils.validateRegisterPassword,
+            ),
+            const SizedBox(height: 8),
+            PasswordStrengthIndicator(
+              strength: _passwordStrength,
+              passwordsMatch:
+                  _confirmCtrl.text.isEmpty ? null : _passwordsMatch,
             ),
             const SizedBox(height: 12),
             YanYanaTextField(
@@ -618,17 +950,23 @@ class _RegisterFormState extends State<_RegisterForm> {
               hint: 'Şifrenizi tekrar girin',
               icon: Icons.lock_outline_rounded,
               obscureText: _obscureConfirm,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureConfirm
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  color: YanYanaColors.textMuted,
-                  size: 20,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              suffixIcon: Semantics(
+                button: true,
+                label: _obscureConfirm ? 'Şifreyi göster' : 'Şifreyi gizle',
+                child: IconButton(
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: YanYanaColors.textMuted,
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    setState(() => _obscureConfirm = !_obscureConfirm);
+                  },
                 ),
-                onPressed: () {
-                  setState(() => _obscureConfirm = !_obscureConfirm);
-                },
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) {
@@ -640,38 +978,82 @@ class _RegisterFormState extends State<_RegisterForm> {
                 return null;
               },
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
+            Semantics(
+              checked: _acceptedTerms,
+              label: 'Kullanım koşullarını kabul ediyorum',
+              child: CheckboxListTile(
+                value: _acceptedTerms,
+                onChanged: _loading
+                    ? null
+                    : (v) => setState(() => _acceptedTerms = v ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
+                      'Kabul ediyorum: ',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    GestureDetector(
+                      onTap: () => LegalDocumentPage.openTerms(context),
+                      child: const Text(
+                        'Kullanım Koşulları',
+                        style: TextStyle(
+                          color: YanYanaColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const Text(' ve ', style: TextStyle(fontSize: 13)),
+                    GestureDetector(
+                      onTap: () => LegalDocumentPage.openPrivacy(context),
+                      child: const Text(
+                        'Gizlilik Politikası',
+                        style: TextStyle(
+                          color: YanYanaColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Semantics(
               button: true,
               label: 'Kayıt Ol',
-              child: GradientButton(
-                label: 'Kayıt Ol',
-                icon: Icons.person_add_alt_1_rounded,
-                isLoading: _loading,
-                onPressed: _register,
-                gradient: supportGradient,
+              child: ScaleTapWrapper(
+                onTap: _loading ? null : _register,
+                enableRipple: false,
+                borderRadius: BorderRadius.circular(18),
+                child: GradientButton(
+                  label: 'Kayıt Ol',
+                  icon: Icons.person_add_alt_1_rounded,
+                  isLoading: _loading,
+                  onPressed: _register,
+                  gradient: supportGradient,
+                ),
               ),
             ),
             const SizedBox(height: 14),
             Semantics(
               button: true,
               label: 'Google ile devam et',
-              child: OutlinedButton.icon(
-                onPressed: _loading ? null : _signInWithGoogle,
-                icon: const Icon(Icons.login_rounded, size: 22),
-                label: const Text(
-                  'Google ile devam et',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+              child: ScaleTapWrapper(
+                onTap: _loading ? null : _signInWithGoogle,
+                borderRadius: BorderRadius.circular(14),
+                child: _googleButton(null),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            const AuthTrustMessage(),
+            const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -696,65 +1078,10 @@ class _RegisterFormState extends State<_RegisterForm> {
               ],
             ),
           ],
+            ),
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _RoleChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _RoleChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? color : YanYanaColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? Colors.transparent : YanYanaColors.border,
-          ),
-          boxShadow: selected ? YanYanaShadows.soft : null,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: selected ? Colors.white : YanYanaColors.textMuted,
-              size: 22,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: selected ? Colors.white : YanYanaColors.textDark,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (selected)
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-          ],
-        ),
       ),
     );
   }

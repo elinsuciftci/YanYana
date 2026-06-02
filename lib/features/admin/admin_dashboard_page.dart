@@ -10,7 +10,6 @@ import 'package:yanyana_p/features/admin/admin_sos_overview_page.dart';
 import 'package:yanyana_p/features/admin/admin_user_management_page.dart';
 import 'package:yanyana_p/features/admin/volunteer_admin_page.dart';
 import 'package:yanyana_p/features/admin/widgets/staff_dashboard_card.dart';
-import 'package:yanyana_p/features/auth/login_page.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
@@ -47,11 +46,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Future<void> _logout() async {
     await BackendOrchestrator.instance.authService.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
   }
 
   void _openMainApp() {

@@ -1,66 +1,24 @@
 <!DOCTYPE html>
 <html>
 <head>
-
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="YanYana — Birlikte daha erişilebilir bir hayat.">
   <meta name="google-signin-client_id" content="618318744581-b9vnagcrp37ahpdgqc7r0o5nrjm5g3fm.apps.googleusercontent.com">
 
-  <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="yanyana_p">
+  <meta name="apple-mobile-web-app-title" content="YanYana">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>yanyana_p</title>
+  <title>YanYana</title>
   <link rel="manifest" href="manifest.json">
-
-  <script>
-    const serviceWorkerVersion = null;
-  </script>
-
-  <script src="flutter.js" defer></script>
-
-  <!-- OCR SCRIPT -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
-  <script>
-    window.readTextFromImage = async function (imageDataUrl) {
-      const result = await Tesseract.recognize(
-        imageDataUrl,
-        'tur+eng'
-      );
-
-      return result.data.text || "";
-    };
-  </script>
-
 </head>
-
 <body>
-  <script>
-    window.addEventListener('load', function(ev) {
-
-      _flutter.loader.loadEntrypoint({
-        serviceWorker: {
-          serviceWorkerVersion: serviceWorkerVersion,
-        },
-
-        onEntrypointLoaded: function(engineInitializer) {
-
-          engineInitializer.initializeEngine().then(function(appRunner) {
-            appRunner.runApp();
-          });
-
-        }
-      });
-    });
-  </script>
+  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

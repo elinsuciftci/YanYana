@@ -6,7 +6,6 @@ import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/core/utils/feature_dialogs.dart';
 import 'package:yanyana_p/core/widgets/role_gate.dart';
 import 'package:yanyana_p/features/admin/widgets/staff_dashboard_card.dart';
-import 'package:yanyana_p/features/auth/login_page.dart';
 import 'package:yanyana_p/features/community/community_page.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 
@@ -15,11 +14,6 @@ class ModeratorDashboardPage extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     await BackendOrchestrator.instance.authService.signOut();
-    if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
   }
 
   void _openMainApp(BuildContext context) {

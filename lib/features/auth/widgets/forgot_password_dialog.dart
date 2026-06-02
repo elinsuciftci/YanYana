@@ -81,7 +81,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Kayıtlı e-posta adresinize şifre sıfırlama bağlantısı göndereceğiz.',
+              'Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı göndereceğiz.',
               style: TextStyle(
                 color: YanYanaColors.textMuted,
                 fontSize: 14,
@@ -93,6 +93,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
+              autofillHints: const [AutofillHints.email],
               enabled: !_sending,
               decoration: InputDecoration(
                 labelText: 'E-posta',
@@ -104,15 +105,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'E-posta boş bırakılamaz';
-                }
-                if (!AppUtils.isValidEmail(v)) {
-                  return 'Geçerli bir e-posta adresi girin';
-                }
-                return null;
-              },
+              validator: AppUtils.validateEmailField,
             ),
           ],
         ),

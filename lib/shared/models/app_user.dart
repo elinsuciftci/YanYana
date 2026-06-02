@@ -22,6 +22,9 @@ class AppUser {
   final String photoURL;
   final String provider;
 
+  /// Admin paneli tarafından güncellenir (mobil salt okunur).
+  final bool isApproved;
+
   // İşletme alanları
   final String businessName;
   final String businessOwner;
@@ -49,12 +52,16 @@ class AppUser {
     this.emergencyContactPhone = '',
     this.photoURL = '',
     this.provider = 'email',
+    this.isApproved = true,
     this.businessName = '',
     this.businessOwner = '',
     this.businessLocation = '',
     this.businessPhone = '',
     this.businessFacilities = const [],
   });
+
+  /// Firebase Anonymous / misafir oturumu.
+  bool get isGuest => provider == 'anonymous';
 
   bool get hasEmergencyContact =>
       emergencyContactName.trim().isNotEmpty &&
@@ -88,6 +95,7 @@ class AppUser {
     String? emergencyContactPhone,
     String? photoURL,
     String? provider,
+    bool? isApproved,
     String? businessName,
     String? businessOwner,
     String? businessLocation,
@@ -118,6 +126,7 @@ class AppUser {
           emergencyContactPhone ?? this.emergencyContactPhone,
       photoURL: photoURL ?? this.photoURL,
       provider: provider ?? this.provider,
+      isApproved: isApproved ?? this.isApproved,
       businessName: businessName ?? this.businessName,
       businessOwner: businessOwner ?? this.businessOwner,
       businessLocation: businessLocation ?? this.businessLocation,

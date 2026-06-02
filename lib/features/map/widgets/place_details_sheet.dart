@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:yanyana_p/core/theme/app_theme.dart';
-import 'package:yanyana_p/shared/models/accessibility_review.dart';
+import 'package:yanyana_p/core/utils/content_report_action.dart';
 import 'package:yanyana_p/shared/models/accessible_place.dart';
+import 'package:yanyana_p/shared/models/accessibility_review.dart';
 
 typedef PlaceDetailsAction = Future<void> Function();
 
@@ -229,6 +230,20 @@ class _PlaceDetailsSheetState extends State<_PlaceDetailsSheet> {
                     ],
                   ),
                   subtitle: Text(r.comment),
+                  trailing: IconButton(
+                    tooltip: 'Şikayet et',
+                    icon: const Icon(
+                      Icons.flag_outlined,
+                      size: 20,
+                      color: YanYanaColors.textMuted,
+                    ),
+                    onPressed: () => ContentReportAction.run(
+                      context,
+                      contentKind: 'mekan yorumu',
+                      targetId: r.id,
+                      preview: r.comment,
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(height: 12),

@@ -95,10 +95,13 @@ class ProfileService {
     final snap = await _userRef(uid).get();
     if (snap.exists) return;
 
+    final displayName = firebaseUser.displayName ??
+        (provider == 'anonymous' ? 'Misafir Kullanıcı' : 'Kullanıcı');
+
     await createUserDocument(
       uid: uid,
       email: firebaseUser.email ?? '',
-      name: firebaseUser.displayName ?? 'Kullanıcı',
+      name: displayName,
       userType: userType,
       provider: provider,
       photoURL: firebaseUser.photoURL,
@@ -129,8 +132,6 @@ class ProfileService {
     String? businessLocation,
     String? businessPhone,
     List<String>? businessFacilities,
-    List<String>? badges,
-    int? points,
   }) async {
     final updateData = UserDocumentMapper.profileUpdate(
       name: name,
@@ -147,8 +148,6 @@ class ProfileService {
       businessLocation: businessLocation,
       businessPhone: businessPhone,
       businessFacilities: businessFacilities,
-      badges: badges,
-      points: points,
     );
     await _userRef(uid).update(updateData);
     final profile = await getProfile(uid);
@@ -157,14 +156,6 @@ class ProfileService {
     }
     return profile;
   }
-
-  /// Rozet ve puan alanını Firestore'da atomik günceller.
-  Future<AppUser> updateBadgesAndPoints({
-    required String uid,
-    required List<String> badges,
-    required int points,
-  }) =>
-      updateProfile(uid: uid, badges: badges, points: points);
 
   Future<void> updateEmail(String uid, String newEmail) async {
     await _userRef(uid).update({
@@ -205,10 +196,10 @@ class ProfileService {
     return snap.data()?['role'] as String?;
   }
 
-  /// Prefix search on `users.email` (min 2 characters) for login autocomplete.
+  /// Prefix search on `users.email` (min 1 char) for login autocomplete.
   Future<List<String>> searchRegisteredEmails(String rawPrefix) async {
     final prefix = rawPrefix.trim().toLowerCase();
-    if (prefix.length < 2) return [];
+    if (prefix.isEmpty) return [];
 
     try {
       final snap = await _db

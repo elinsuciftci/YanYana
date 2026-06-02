@@ -107,6 +107,17 @@ unlinked_spec.ds
 # Coverage
 coverage/
 
+# IDE / backup
+.idea/
+android_backup/
+*.iml
+
+# Ephemeral (platform)
+**/macos/Flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
+**/chrome-device/
+
 # Symbols
 app.*.symbols
 
