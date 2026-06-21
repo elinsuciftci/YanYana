@@ -18,8 +18,6 @@ class DonationService {
 
   // ─── Kampanya Okuma ───────────────────────────────────────────────────────
 
-  /// Normal kullanıcılar için: sadece aktif ve tamamlanmış kampanyalar
-  /// (composite index gerektirmemesi için sıralama client-side yapılıyor)
   Stream<List<DonationCampaign>> streamPublicCampaigns() {
     return _campaignsRef
         .where('status', whereIn: ['active', 'completed'])
@@ -35,7 +33,6 @@ class DonationService {
         });
   }
 
-  /// Moderatör/Admin için: tüm kampanyalar
   Stream<List<DonationCampaign>> streamAllCampaigns() {
     return _campaignsRef
         .orderBy('createdAt', descending: true)
@@ -45,7 +42,6 @@ class DonationService {
 
   // ─── Kampanya Yazma ───────────────────────────────────────────────────────
 
-  /// Yeni kampanya oluştur (status = pending — moderasyon bekler)
   Future<String> createCampaign({
     required String title,
     required String description,
@@ -71,7 +67,6 @@ class DonationService {
     return docRef.id;
   }
 
-  /// Moderatör/Admin kampanyayı onaylar
   Future<void> approveCampaign(String campaignId) async {
     await _campaignsRef.doc(campaignId).update({
       'status': 'active',
@@ -79,7 +74,6 @@ class DonationService {
     });
   }
 
-  /// Moderatör/Admin kampanyayı reddeder
   Future<void> rejectCampaign(String campaignId) async {
     await _campaignsRef.doc(campaignId).update({
       'status': 'rejected',
@@ -87,54 +81,64 @@ class DonationService {
     });
   }
 
-  // ─── Bağış İşlemi ─────────────────────────────────────────────────────────
+  // ─── Bağış İşlemi (Transaction + otomatik tamamlama) ─────────────────────
 
-  /// Bağış yap: donations koleksiyonuna kayıt + campaign.collectedAmount artır
+  /// Bağış yap: donations koleksiyonuna kayıt + campaign.collectedAmount artır.
+  /// Eğer toplanan tutar hedefe ulaşırsa kampanya otomatik olarak 'completed' yapılır.
   Future<void> makeDonation({
     required String campaignId,
     required String userId,
     required String userName,
     required double amount,
   }) async {
-    final batch = _db.batch();
+    await _db.runTransaction((tx) async {
+      // Kampanya anlık verisini oku
+      final campaignRef = _campaignsRef.doc(campaignId);
+      final campaignSnap = await tx.get(campaignRef);
+      if (!campaignSnap.exists) throw Exception('Kampanya bulunamadı.');
 
-    // 1) donations koleksiyonuna kayıt
-    final donationRef = _donationsRef.doc();
-    batch.set(donationRef, {
-      'campaignId': campaignId,
-      'userId': userId,
-      'userName': userName,
-      'amount': amount,
-      'createdAt': FieldValue.serverTimestamp(),
+      final data = campaignSnap.data()!;
+      final currentCollected = (data['collectedAmount'] as num?)?.toDouble() ?? 0.0;
+      final targetAmount = (data['targetAmount'] as num?)?.toDouble() ?? 0.0;
+      final newCollected = currentCollected + amount;
+
+      // Bağış kaydı
+      final donationRef = _donationsRef.doc();
+      tx.set(donationRef, {
+        'campaignId': campaignId,
+        'userId': userId,
+        'userName': userName,
+        'amount': amount,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // Kampanya güncelleme: toplanan tutar + hedefe ulaşılırsa status=completed
+      final Map<String, dynamic> updateData = {
+        'collectedAmount': newCollected,
+      };
+      if (targetAmount > 0 && newCollected >= targetAmount) {
+        updateData['status'] = 'completed';
+        updateData['completedAt'] = FieldValue.serverTimestamp();
+      }
+      tx.update(campaignRef, updateData);
     });
-
-    // 2) kampanyanın toplanan tutarını artır
-    final campaignRef = _campaignsRef.doc(campaignId);
-    batch.update(campaignRef, {
-      'collectedAmount': FieldValue.increment(amount),
-    });
-
-    await batch.commit();
   }
 
   // ─── Sponsor Okuma ────────────────────────────────────────────────────────
 
   Stream<List<Sponsor>> streamSponsors() {
-    return _sponsorsRef
-        .snapshots()
-        .map((snap) {
-          final list = snap.docs.map(Sponsor.fromFirestore).toList();
-          list.sort((a, b) => a.tier.compareTo(b.tier));
-          return list;
-        });
+    return _sponsorsRef.snapshots().map((snap) {
+      final list = snap.docs.map(Sponsor.fromFirestore).toList();
+      list.sort((a, b) => a.tier.compareTo(b.tier));
+      return list;
+    });
   }
 
   // ─── En Çok Bağış Yapanlar ────────────────────────────────────────────────
 
   Future<List<TopDonor>> getTopDonors() async {
     final snap = await _donationsRef.get();
-    
-    // Aggregation: Map<userId, Map<name, total>>
+
     final Map<String, Map<String, dynamic>> userTotals = {};
 
     for (final doc in snap.docs) {
@@ -146,7 +150,8 @@ class DonationService {
       if (!userTotals.containsKey(userId)) {
         userTotals[userId] = {'name': userName, 'total': 0.0};
       }
-      userTotals[userId]!['total'] += amount;
+      userTotals[userId]!['total'] =
+          (userTotals[userId]!['total'] as double) + amount;
     }
 
     final donors = userTotals.entries.map((e) {
@@ -157,10 +162,7 @@ class DonationService {
       );
     }).toList();
 
-    // En çok bağış yapana göre azalan sırada sırala
     donors.sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
-
-    // İlk 10'u döndür
     return donors.take(10).toList();
   }
 }

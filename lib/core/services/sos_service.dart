@@ -72,9 +72,16 @@ class SOSService {
   Stream<List<EmergencyRequest>> streamUserSOSRequests(String userId) {
     return _sos
         .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snap) => snap.docs.map(_fromDoc).toList());
+        .map((snap) {
+          final list = snap.docs.map(_fromDoc).toList();
+          list.sort((a, b) {
+            final ta = a.createdAt?.millisecondsSinceEpoch ?? 0;
+            final tb = b.createdAt?.millisecondsSinceEpoch ?? 0;
+            return tb.compareTo(ta);
+          });
+          return list;
+        });
   }
 
   Future<List<EmergencyRequest>> listAllForAdmin() async {
@@ -93,11 +100,14 @@ class SOSService {
   }
 
   Future<List<EmergencyRequest>> getUserSOSRequests(String userId) async {
-    final snap = await _sos
-        .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
-        .get();
-    return snap.docs.map(_fromDoc).toList();
+    final snap = await _sos.where('userId', isEqualTo: userId).get();
+    final list = snap.docs.map(_fromDoc).toList();
+    list.sort((a, b) {
+      final ta = a.createdAt?.millisecondsSinceEpoch ?? 0;
+      final tb = b.createdAt?.millisecondsSinceEpoch ?? 0;
+      return tb.compareTo(ta);
+    });
+    return list;
   }
 
   Future<void> dismissRequest(String requestId) async {

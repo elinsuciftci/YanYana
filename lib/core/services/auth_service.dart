@@ -50,6 +50,15 @@ class AuthService {
       return;
     }
     _appUser = await ProfileService.instance.getProfile(fb.uid);
+    if (_appUser == null) {
+      final provider = fb.providerData.isNotEmpty
+          ? fb.providerData.first.providerId
+          : 'email';
+      _appUser = await ProfileService.instance.ensureUserDocument(
+        fb,
+        provider: provider,
+      );
+    }
   }
 
   static String _normalizeEmail(String email) => email.trim().toLowerCase();
@@ -71,15 +80,17 @@ class AuthService {
         password: password,
       );
       
-      // Senkronizasyon: Auth e-postası ile DB e-postasını eşitle
       final uid = cred.user!.uid;
       final authEmail = cred.user!.email;
-      if (authEmail != null) {
-        await ProfileService.instance.updateEmail(uid, authEmail);
-      }
-      
+
       _appUser = await ProfileService.instance.getProfile(uid);
-      _appUser ??= await ProfileService.instance.ensureUserDocument(cred.user!);
+      if (_appUser == null) {
+        _appUser = await ProfileService.instance.ensureUserDocument(cred.user!);
+      } else if (authEmail != null) {
+        await ProfileService.instance.updateEmail(uid, authEmail);
+        _appUser = await ProfileService.instance.getProfile(uid);
+      }
+
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
