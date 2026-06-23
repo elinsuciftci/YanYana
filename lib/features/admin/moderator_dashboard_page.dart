@@ -16,16 +16,12 @@ class ModeratorDashboardPage extends StatelessWidget {
   Future<void> _logout(BuildContext context) async {
     await BackendOrchestrator.instance.authService.signOut();
     if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
+    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
   }
 
   void _openMainApp(BuildContext context) {
-    Navigator.of(context).pushAndRemoveUntil(
+    Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const MainPage()),
-      (_) => false,
     );
   }
 

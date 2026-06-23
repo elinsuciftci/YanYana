@@ -6,6 +6,7 @@ import 'package:yanyana_p/core/services/backend_orchestrator.dart';
 import 'package:yanyana_p/core/widgets/role_gate.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/shared/models/volunteer_application.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 
 class VolunteerAdminPage extends StatefulWidget {
   const VolunteerAdminPage({super.key});
@@ -253,39 +254,57 @@ class _VolunteerAdminPageState extends State<VolunteerAdminPage> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                backgroundColor: YanYanaColors.primaryLight,
-                child: Text(
-                  app.name.isEmpty ? '?' : app.name[0],
-                  style: const TextStyle(
-                    color: YanYanaColors.primary,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      app.name,
-                      style: const TextStyle(
-                        color: YanYanaColors.textDark,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14.5,
+                child: GestureDetector(
+                  onTap: () {
+                    if (app.userId.isNotEmpty) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProfilePage(userId: app.userId, isReadOnly: true),
+                        ),
+                      );
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: YanYanaColors.primaryLight,
+                        child: Text(
+                          app.name.isEmpty ? '?' : app.name[0],
+                          style: const TextStyle(
+                            color: YanYanaColors.primary,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      app.email,
-                      style: const TextStyle(
-                        color: YanYanaColors.textMuted,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              app.name,
+                              style: const TextStyle(
+                                color: YanYanaColors.textDark,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              app.email,
+                              style: const TextStyle(
+                                color: YanYanaColors.textMuted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Container(

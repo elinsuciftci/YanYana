@@ -7,6 +7,7 @@ import 'package:yanyana_p/features/community/community_page.dart';
 import 'package:yanyana_p/features/home/home_palette.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 import 'package:yanyana_p/features/home/success_stories_page.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import 'package:yanyana_p/features/home/trusted_contacts_page.dart';
 import 'package:yanyana_p/features/notifications/notifications_module.dart';
 import 'package:yanyana_p/shared/models/app_user.dart';
@@ -1246,13 +1247,37 @@ class _CommunityPreviewCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '${post.authorName} · $timeLabel',
-                  style: const TextStyle(
-                    color: HomePalette.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ProfilePage(userId: post.authorId, isReadOnly: true),
+                          ),
+                        );
+                      },
+                      child: Text(
+                        post.authorName,
+                        style: const TextStyle(
+                          color: HomePalette.primary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                          decorationColor: HomePalette.primary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      ' · $timeLabel',
+                      style: const TextStyle(
+                        color: HomePalette.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1321,12 +1346,24 @@ class _StoryPreviewCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  story.authorName,
-                  style: const TextStyle(
-                    color: HomePalette.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProfilePage(userId: story.userId, isReadOnly: true),
+                      ),
+                    );
+                  },
+                  child: Text(
+                    story.authorName,
+                    style: const TextStyle(
+                      color: HomePalette.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                      decorationColor: HomePalette.primary,
+                    ),
                   ),
                 ),
               ],

@@ -220,7 +220,6 @@ class BackendOrchestrator {
       'helper': 75,
       'invisible_warrior': 30,
       'physio_streak': 100,
-      'dertlesme_post': 15,
     };
     return map[badgeId] ?? 10;
   }
@@ -243,8 +242,8 @@ class BackendOrchestrator {
       body: body,
       category: category,
     );
-    // İlk dertleşme gönderisi rozeti
-    await awardBadge('dertlesme_post').catchError((_) {});
+    // İlk dertleşme gönderisi rozeti (ilk paylaşım)
+    await awardBadge('first_post').catchError((e) { print('Badge error: $e'); return user!; });
   }
 
   Future<void> addDertlesmeReaction(String postId, String emoji) =>
@@ -259,7 +258,7 @@ class BackendOrchestrator {
     final logs = await physioLogService.getRecentLogs(user.id, days: 8);
     final streak = _calcStreak(logs);
     if (streak >= 7) {
-      await awardBadge('physio_streak').catchError((_) {});
+      await awardBadge('physio_streak').catchError((e) { print('Badge error: $e'); return user!; });
     }
     return true;
   }
@@ -519,6 +518,7 @@ class BackendOrchestrator {
       title: title,
       body: content,
     );
+    await awardBadge('first_post').catchError((e) { print('Badge error: $e'); return user!; });
   }
 
   Stream<List<SuccessStory>> streamSuccessStories() =>
@@ -539,6 +539,7 @@ class BackendOrchestrator {
       title: title,
       content: content,
     );
+    await awardBadge('first_post').catchError((e) { print('Badge error: $e'); return user!; });
   }
 
   Future<List<TrustedContact>> getTrustedContacts() async {

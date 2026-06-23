@@ -4,6 +4,7 @@ import 'package:yanyana_p/core/services/auth_service.dart';
 import 'package:yanyana_p/core/services/donation_service.dart';
 import 'package:yanyana_p/core/theme/theme.dart';
 import 'package:yanyana_p/shared/widgets/accessibility_widgets.dart';
+import 'package:yanyana_p/features/profile/profile_page.dart';
 import '../models/donation_model.dart';
 
 class SponsorListScreen extends StatefulWidget {
@@ -241,19 +242,28 @@ class _SponsorListScreenState extends State<SponsorListScreen> {
     else if (rank == 3) rankColor = const Color(0xFFCD7F32); // Bronz
     else rankColor = YanYanaColors.primaryLight;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: rank <= 3 ? LinearGradient(
-          colors: [rankColor.withValues(alpha: 0.1), YanYanaColors.surface],
-        ) : null,
-        color: YanYanaColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: rank <= 3 ? Border.all(color: rankColor, width: 1.5) : Border.all(color: YanYanaColors.border),
-        boxShadow: YanYanaShadows.soft,
-      ),
-      child: Row(
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProfilePage(userId: donor.userId, isReadOnly: true),
+          ),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: rank <= 3 ? LinearGradient(
+            colors: [rankColor.withValues(alpha: 0.1), YanYanaColors.surface],
+          ) : null,
+          color: YanYanaColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: rank <= 3 ? Border.all(color: rankColor, width: 1.5) : Border.all(color: YanYanaColors.border),
+          boxShadow: YanYanaShadows.soft,
+        ),
+        child: Row(
         children: [
           CircleAvatar(
             backgroundColor: rankColor,
@@ -308,6 +318,6 @@ class _SponsorListScreenState extends State<SponsorListScreen> {
           )
         ],
       ),
-    );
+    ));
   }
 }

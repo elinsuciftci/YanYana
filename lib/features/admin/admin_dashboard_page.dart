@@ -48,16 +48,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _logout() async {
     await BackendOrchestrator.instance.authService.signOut();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-      (_) => false,
-    );
+    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
   }
 
   void _openMainApp() {
-    Navigator.of(context).pushAndRemoveUntil(
+    Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const MainPage()),
-      (_) => false,
     );
   }
 

@@ -35,6 +35,18 @@ class CommunityPostService {
     }
   }
 
+  Future<bool> hasPosted(String authorId) async {
+    try {
+      final snap = await _posts.where('authorId', isEqualTo: authorId).limit(1).get();
+      if (snap.docs.isNotEmpty) return true;
+      // also check userId for legacy data
+      final snapLegacy = await _posts.where('userId', isEqualTo: authorId).limit(1).get();
+      return snapLegacy.docs.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> addPost({
     required String authorId,
     required String authorName,

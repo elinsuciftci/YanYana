@@ -144,15 +144,6 @@ class _SignedInShellState extends State<_SignedInShell> {
 
   Future<void> _loadProfile() async {
     try {
-      final fb = AuthService.instance.firebaseUser;
-      if (fb == null) return;
-
-      var profile = await ProfileService.instance.getProfile(fb.uid);
-      if (profile == null) {
-        final provider =
-            fb.providerData.isNotEmpty ? fb.providerData.first.providerId : 'email';
-        await ProfileService.instance.ensureUserDocument(fb, provider: provider);
-      }
       await AuthService.instance.refreshCurrentUser();
     } catch (_) {
       _loadError =
