@@ -10,10 +10,22 @@ class GuideService {
   CollectionReference<Map<String, dynamic>> get _guidesRef =>
       _db.collection('guides');
 
+  // guide_likes/{guideId}/likedBy/{userId} → { likedAt: Timestamp }
+  CollectionReference<Map<String, dynamic>> _likesRef(String guideId) =>
+      _guidesRef.doc(guideId).collection('likedBy');
+
+  // user_guide_progress/{userId}/guides/{guideId}
+  DocumentReference<Map<String, dynamic>> _progressRef(
+          String userId, String guideId) =>
+      _db
+          .collection('user_guide_progress')
+          .doc(userId)
+          .collection('guides')
+          .doc(guideId);
+
   // ─── Okuma ────────────────────────────────────────────────────────────────
 
   /// Normal kullanıcılar için: sadece onaylanmış rehberler
-  /// (composite index gerektirmemesi için sıralama client-side yapılıyor)
   Stream<List<Guide>> streamApprovedGuides() {
     return _guidesRef
         .where('isApproved', isEqualTo: true)
@@ -45,9 +57,85 @@ class GuideService {
     });
   }
 
+  // ─── Beğeni (1 kullanıcı = 1 beğeni, toggle) ─────────────────────────────
+
+  /// Beğeniyi aç/kapat — idempotent toggle.
+  /// Döner: true → beğenildi, false → geri alındı
+  Future<bool> toggleLike(String guideId, String userId) async {
+    final likeDoc = _likesRef(guideId).doc(userId);
+    final guideDoc = _guidesRef.doc(guideId);
+
+    return _db.runTransaction<bool>((tx) async {
+      final likeSnap = await tx.get(likeDoc);
+      if (likeSnap.exists) {
+        // Zaten beğenmiş → geri al
+        tx.delete(likeDoc);
+        tx.update(guideDoc, {'likes': FieldValue.increment(-1)});
+        return false;
+      } else {
+        // Beğen
+        tx.set(likeDoc, {'likedAt': FieldValue.serverTimestamp()});
+        tx.update(guideDoc, {'likes': FieldValue.increment(1)});
+        return true;
+      }
+    });
+  }
+
+  /// Kullanıcının rehberi beğenip beğenmediğini dinle
+  Stream<bool> streamHasUserLiked(String guideId, String userId) {
+    return _likesRef(guideId)
+        .doc(userId)
+        .snapshots()
+        .map((snap) => snap.exists);
+  }
+
+  // ─── Adım İlerleme ────────────────────────────────────────────────────────
+
+  /// Adım tamamlama durumunu Firestore'a yaz
+  Future<void> saveStepProgress({
+    required String userId,
+    required String guideId,
+    required String stepId,
+    required bool isCompleted,
+    required int totalSteps,
+  }) async {
+    final ref = _progressRef(userId, guideId);
+    await ref.set({
+      'steps': {stepId: isCompleted},
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    // Tamamlanan adımları say ve rehberi tamamlandı olarak işaretle
+    final snap = await ref.get();
+    final steps = (snap.data()?['steps'] as Map<String, dynamic>?) ?? {};
+    final completedCount = steps.values.where((v) => v == true).length;
+
+    if (completedCount >= totalSteps && totalSteps > 0) {
+      await ref.set({
+        'completedAt': FieldValue.serverTimestamp(),
+        'isCompleted': true,
+      }, SetOptions(merge: true));
+    } else {
+      await ref.set({
+        'isCompleted': false,
+        'completedAt': null,
+      }, SetOptions(merge: true));
+    }
+  }
+
+  /// Kullanıcının bir rehberdeki ilerleme verisini gerçek zamanlı dinle.
+  /// Döner: Map (stepId -&gt; bool)
+  Stream<Map<String, dynamic>> streamUserProgress(
+      String userId, String guideId) {
+    return _progressRef(userId, guideId).snapshots().map((snap) {
+      if (!snap.exists) return {};
+      return snap.data() ?? {};
+    });
+  }
+
   // ─── Yazma ────────────────────────────────────────────────────────────────
 
-  /// Gönüllü/Moderatör yeni rehber oluşturur (isApproved = false — moderasyon bekler)
+  /// Gönüllü/Moderatör yeni rehber oluşturur (isApproved = false)
   Future<String> createGuide({
     required String title,
     required String description,
@@ -76,7 +164,7 @@ class GuideService {
       authorName: authorName,
       authorRole: authorRole,
       coverImageUrl: coverImageUrl,
-      isApproved: false, // Moderasyon bekler
+      isApproved: false,
     );
 
     final docRef = await _guidesRef.add(guide.toFirestore());
@@ -94,12 +182,5 @@ class GuideService {
   /// Moderatör/Admin rehberi reddeder (siler)
   Future<void> rejectGuide(String guideId) async {
     await _guidesRef.doc(guideId).delete();
-  }
-
-  /// Beğeni sayısını artır (basit increment — idempotent değil, istersen userId bazlı yapılabilir)
-  Future<void> likeGuide(String guideId) async {
-    await _guidesRef.doc(guideId).update({
-      'likes': FieldValue.increment(1),
-    });
   }
 }

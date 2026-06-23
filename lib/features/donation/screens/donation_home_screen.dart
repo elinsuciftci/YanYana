@@ -14,10 +14,14 @@ class DonationHomeScreen extends StatelessWidget {
 
   bool get _isStaff => AuthService.instance.currentUser?.isStaff ?? false;
 
+  bool get _isVolunteer =>
+      AuthService.instance.currentUser?.userType == AppUserType.volunteer;
+
   bool get _isDisabledUser =>
       AuthService.instance.currentUser?.userType == AppUserType.disabledUser;
 
-  bool get _canCreate {
+  /// Gönüllü veya staff içerik oluşturabilir / onaylayabilir.
+  bool get _canManage {
     final user = AuthService.instance.currentUser;
     if (user == null) return false;
     return user.isStaff || user.userType == AppUserType.volunteer;
@@ -36,6 +40,8 @@ class DonationHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.instance.currentUser;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -59,11 +65,40 @@ class DonationHomeScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${AuthService.instance.currentUser?.authRoleLabel ?? 'Yetkili'} görünümü — Beklemedekiler dahil',
+                      '${user?.authRoleLabel ?? 'Yetkili'} görünümü — Beklemedekiler dahil',
                       style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: YanYanaColors.warning),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // ── Gönüllü Bilgi Bandı ──
+          if (!_isStaff && _isVolunteer)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: YanYanaColors.success.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: YanYanaColors.success.withValues(alpha: 0.4)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.volunteer_activism,
+                      color: YanYanaColors.success, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Gönüllü görünümü — Beklemedeki kampanyaları görüyor ve onaylayabilirsin',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: YanYanaColors.success),
                     ),
                   ),
                 ],
@@ -132,7 +167,7 @@ class DonationHomeScreen extends StatelessWidget {
           // Kampanya listesi
           Expanded(
             child: StreamBuilder<List<DonationCampaign>>(
-              stream: _isStaff
+              stream: _canManage
                   ? DonationService.instance.streamAllCampaigns()
                   : DonationService.instance.streamPublicCampaigns(),
               builder: (context, snapshot) {
@@ -185,13 +220,11 @@ class DonationHomeScreen extends StatelessWidget {
                 return Stack(
                   children: [
                     ListView.builder(
-                      padding:
-                          const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
                       itemCount: campaigns.length,
                       itemBuilder: (context, index) =>
                           _buildCampaignCard(context, campaigns[index]),
                     ),
-                    // Engelli kullanıcı için tüm kampanyaları sesli oku
                     if (_isDisabledUser)
                       Positioned(
                         bottom: 16,
@@ -209,7 +242,7 @@ class DonationHomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      floatingActionButton: _canCreate
+      floatingActionButton: _canManage
           ? FloatingActionButton.extended(
               heroTag: 'donation_create_fab',
               onPressed: () => Navigator.push(
@@ -226,40 +259,151 @@ class DonationHomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCampaignCard(
-      BuildContext context, DonationCampaign campaign) {
+  Widget _buildCampaignCard(BuildContext context, DonationCampaign campaign) {
     final bool isPending = campaign.status == CampaignStatus.pending;
     final bool isRejected = campaign.status == CampaignStatus.rejected;
     final bool isCompleted = campaign.status == CampaignStatus.completed;
 
+    return _CampaignCard(
+      campaign: campaign,
+      isPending: isPending,
+      isRejected: isRejected,
+      isCompleted: isCompleted,
+      canApprove: _canManage,   // gönüllü veya staff onaylayabilir
+    );
+  }
+}
+
+// ─── Kampanya Kartı (StatefulWidget — animasyon için) ─────────────────────────
+
+class _CampaignCard extends StatefulWidget {
+  final DonationCampaign campaign;
+  final bool isPending;
+  final bool isRejected;
+  final bool isCompleted;
+  final bool canApprove;   // gönüllü veya staff
+
+  const _CampaignCard({
+    required this.campaign,
+    required this.isPending,
+    required this.isRejected,
+    required this.isCompleted,
+    required this.canApprove,
+  });
+
+  @override
+  State<_CampaignCard> createState() => _CampaignCardState();
+}
+
+class _CampaignCardState extends State<_CampaignCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _barController;
+  late Animation<double> _barAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _barController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _barAnim = CurvedAnimation(
+      parent: _barController,
+      curve: Curves.easeOutCubic,
+    );
+    // Kart ilk görünür olduğunda barı anime et
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _barController.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _barController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final campaign = widget.campaign;
+    final isCompleted = widget.isCompleted;
+    final isPending = widget.isPending;
+    final isRejected = widget.isRejected;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: YanYanaColors.surface,
+        color: isCompleted
+            ? YanYanaColors.success.withValues(alpha: 0.04)
+            : YanYanaColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: YanYanaShadows.card,
+        border: isCompleted
+            ? Border.all(
+                color: YanYanaColors.success.withValues(alpha: 0.5), width: 2)
+            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Kapak
-          if (campaign.coverImageUrl != null)
-            Image.network(campaign.coverImageUrl!,
-                height: 140,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                    height: 140, color: YanYanaColors.secondaryLight,
-                    child: const Icon(Icons.volunteer_activism,
-                        size: 50, color: YanYanaColors.secondary)))
-          else
-            Container(
-              height: 140,
-              color: YanYanaColors.secondaryLight,
-              child: const Icon(Icons.volunteer_activism,
-                  size: 50, color: YanYanaColors.secondary),
-            ),
+          // Kapak görseli + tamamlanma overlay
+          Stack(
+            children: [
+              if (campaign.coverImageUrl != null)
+                Image.network(campaign.coverImageUrl!,
+                    height: 140,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                        height: 140,
+                        color: YanYanaColors.secondaryLight,
+                        child: const Icon(Icons.volunteer_activism,
+                            size: 50, color: YanYanaColors.secondary)))
+              else
+                Container(
+                  height: 140,
+                  color: isCompleted
+                      ? YanYanaColors.success.withValues(alpha: 0.2)
+                      : YanYanaColors.secondaryLight,
+                  child: Icon(
+                    isCompleted
+                        ? Icons.emoji_events_rounded
+                        : Icons.volunteer_activism,
+                    size: 50,
+                    color: isCompleted
+                        ? YanYanaColors.success
+                        : YanYanaColors.secondary,
+                  ),
+                ),
+
+              // Tamamlanma overlay
+              if (isCompleted)
+                Positioned.fill(
+                  child: ClipRect(
+                    child: Container(
+                      color: YanYanaColors.success.withValues(alpha: 0.6),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.emoji_events_rounded,
+                              color: Colors.white, size: 36),
+                          SizedBox(height: 2),
+                          Text(
+                            'Hedefe Ulaşıldı! 🎉',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
 
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -283,7 +427,6 @@ class DonationHomeScreen extends StatelessWidget {
                               fontWeight: FontWeight.w900,
                               color: YanYanaColors.textDark)),
                     ),
-                    // TTS butonu her kartta
                     TtsReadButton(
                       texts: [
                         '${campaign.title}. ${campaign.description}. '
@@ -305,32 +448,73 @@ class DonationHomeScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 16),
 
-                LinearProgressIndicator(
-                  value: campaign.progressPercentage,
-                  minHeight: 8,
-                  backgroundColor: YanYanaColors.surfaceSoft,
-                  color: isCompleted
-                      ? YanYanaColors.success
-                      : YanYanaColors.primary,
-                  borderRadius: BorderRadius.circular(4),
+                // Animasyonlu ilerleme barı
+                AnimatedBuilder(
+                  animation: _barAnim,
+                  builder: (context, _) {
+                    final animatedValue =
+                        campaign.progressPercentage * _barAnim.value;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: animatedValue.clamp(0.0, 1.0),
+                            minHeight: 10,
+                            backgroundColor: YanYanaColors.surfaceSoft,
+                            color: isCompleted
+                                ? YanYanaColors.success
+                                : YanYanaColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${campaign.collectedAmount.toInt()} ₺ toplandı',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: isCompleted
+                                      ? YanYanaColors.success
+                                      : YanYanaColors.textDark,
+                                  fontSize: 13),
+                            ),
+                            Text('Hedef: ${campaign.targetAmount.toInt()} ₺',
+                                style: const TextStyle(
+                                    color: YanYanaColors.textMuted,
+                                    fontSize: 13)),
+                          ],
+                        ),
+                        // Tamamlanma yüzdesi
+                        if (isCompleted) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded,
+                                  color: YanYanaColors.success, size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                '%${(campaign.progressPercentage * 100).toStringAsFixed(0)} — Hedef Tamamlandı!',
+                                style: const TextStyle(
+                                    color: YanYanaColors.success,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${campaign.collectedAmount.toInt()} ₺ toplandı',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: YanYanaColors.textDark,
-                            fontSize: 13)),
-                    Text('Hedef: ${campaign.targetAmount.toInt()} ₺',
-                        style: const TextStyle(
-                            color: YanYanaColors.textMuted, fontSize: 13)),
-                  ],
-                ),
+
                 const SizedBox(height: 16),
 
-                if (isPending && _isStaff)
+                // Aksiyon butonları:
+                // canApprove (gönüllü/staff) ise onayla/reddet görünür
+                if (isPending && widget.canApprove)
                   _ApproveRejectButtons(campaignId: campaign.id)
                 else if (!isCompleted && !isRejected && !isPending)
                   GradientButton(
@@ -342,6 +526,33 @@ class DonationHomeScreen extends StatelessWidget {
                       MaterialPageRoute(
                           builder: (context) =>
                               DonationPaymentScreen(campaign: campaign)),
+                    ),
+                  )
+                else if (isCompleted)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [
+                        YanYanaColors.success,
+                        Color(0xFF16A34A),
+                      ]),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.emoji_events_rounded,
+                            color: Colors.white, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'Bu kampanya tamamlandı! Teşekkürler 🙏',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -364,6 +575,8 @@ class DonationHomeScreen extends StatelessWidget {
     );
   }
 }
+
+// ─── Onay/Red Butonları ──────────────────────────────────────────────────────
 
 class _ApproveRejectButtons extends StatefulWidget {
   final String campaignId;

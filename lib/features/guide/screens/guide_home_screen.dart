@@ -19,15 +19,21 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
   String _searchQuery = '';
   GuideCategory? _selectedCategory;
 
+  String get _userId => AuthService.instance.currentUser?.id ?? '';
+
   bool get _isStaff => AuthService.instance.currentUser?.isStaff ?? false;
 
-  bool get _canCreate {
+  /// userType == 'volunteer' demek admin tarafından onaylanmış gönüllü demektir.
+  bool get _isVolunteer =>
+      AuthService.instance.currentUser?.userType == AppUserType.volunteer;
+
+  /// Gönüllü veya staff ıçerik oluşturabilir / onaylayabilir.
+  bool get _canManage {
     final user = AuthService.instance.currentUser;
     if (user == null) return false;
     return user.isStaff || user.userType == AppUserType.volunteer;
   }
 
-  /// Engelli kullanıcı: TTS erişilebilirlik butonu göster
   bool get _isDisabledUser {
     final user = AuthService.instance.currentUser;
     return user?.userType == AppUserType.disabledUser;
@@ -90,7 +96,34 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
               ),
             ),
 
-          const SizedBox(height: 12),
+          // ── Gönüllü Bilgi Bandı ──
+          if (!_isStaff && _isVolunteer)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: YanYanaColors.success.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: YanYanaColors.success.withValues(alpha: 0.4)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.volunteer_activism,
+                      color: YanYanaColors.success, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Gönüllü görünümü — Beklemedeki rehberleri görüyor ve onaylayabilirsin',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: YanYanaColors.success),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           // ── Arama Çubuğu ──
           Padding(
@@ -140,7 +173,7 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
           // ── Liste ──
           Expanded(
             child: StreamBuilder<List<Guide>>(
-              stream: _isStaff
+              stream: _canManage
                   ? GuideService.instance.streamAllGuides()
                   : GuideService.instance.streamApprovedGuides(),
               builder: (context, snapshot) {
@@ -192,7 +225,6 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(color: YanYanaColors.textMuted),
                         ),
-                        // Engelli kullanıcı için sesli uyarı
                         if (_isDisabledUser) ...[
                           const SizedBox(height: 16),
                           TtsReadButton(
@@ -213,9 +245,8 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) =>
-                          _buildGuideCard(filtered[index]),
+                          _buildGuideCardWrapper(filtered[index]),
                     ),
-                    // Engelli kullanıcı için sayfayı sesli oku butonu
                     if (_isDisabledUser)
                       Positioned(
                         bottom: 16,
@@ -233,7 +264,7 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: _canCreate
+      floatingActionButton: _canManage
           ? FloatingActionButton.extended(
               heroTag: 'guide_create_fab',
               onPressed: () => Navigator.push(
@@ -276,13 +307,32 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
     );
   }
 
-  Widget _buildGuideCard(Guide guide) {
+  /// Her rehber kartını Firestore ilerleme stream'i ile sarar
+  Widget _buildGuideCardWrapper(Guide guide) {
+    if (_userId.isEmpty) return _buildGuideCard(guide, false);
+
+    return StreamBuilder<Map<String, dynamic>>(
+      stream: GuideService.instance.streamUserProgress(_userId, guide.id),
+      builder: (context, snap) {
+        final isCompleted = snap.data?['isCompleted'] == true;
+        return _buildGuideCard(guide, isCompleted);
+      },
+    );
+  }
+
+  Widget _buildGuideCard(Guide guide, bool isCompleted) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: YanYanaColors.surface,
+        color: isCompleted
+            ? YanYanaColors.success.withValues(alpha: 0.05)
+            : YanYanaColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: YanYanaShadows.card,
+        border: isCompleted
+            ? Border.all(
+                color: YanYanaColors.success.withValues(alpha: 0.5), width: 2)
+            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -294,16 +344,45 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (guide.coverImageUrl != null)
-              Image.network(
-                guide.coverImageUrl!,
-                height: 140,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholderImage(),
-              )
-            else
-              _placeholderImage(),
+            // Kapak görseli + tamamlanma overlay
+            Stack(
+              children: [
+                if (guide.coverImageUrl != null)
+                  Image.network(
+                    guide.coverImageUrl!,
+                    height: 140,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _placeholderImage(),
+                  )
+                else
+                  _placeholderImage(),
+
+                // Tamamlandı overlay
+                if (isCompleted)
+                  Positioned.fill(
+                    child: Container(
+                      color: YanYanaColors.success.withValues(alpha: 0.55),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.check_circle_rounded,
+                              color: Colors.white, size: 48),
+                          SizedBox(height: 4),
+                          Text(
+                            'Tamamlandı',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -315,14 +394,20 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: YanYanaColors.secondaryLight,
+                          color: isCompleted
+                              ? YanYanaColors.success.withValues(alpha: 0.15)
+                              : YanYanaColors.secondaryLight,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(guide.category.label,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: YanYanaColors.secondary,
-                                fontSize: 12)),
+                        child: Text(
+                          isCompleted ? '✓ Tamamlandı' : guide.category.label,
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isCompleted
+                                  ? YanYanaColors.success
+                                  : YanYanaColors.secondary,
+                              fontSize: 12),
+                        ),
                       ),
                       const Spacer(),
                       if (!guide.isApproved)
@@ -338,7 +423,6 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11)),
                         ),
-                      // Her kartta TTS butonu
                       TtsReadButton(
                         texts: ['${guide.title}. ${guide.description}'],
                         iconSize: 22,
@@ -348,10 +432,15 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(guide.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
-                          color: YanYanaColors.textDark)),
+                          color: isCompleted
+                              ? YanYanaColors.textLight
+                              : YanYanaColors.textDark,
+                          decoration: isCompleted
+                              ? TextDecoration.none
+                              : null)),
                   const SizedBox(height: 4),
                   Text(guide.description,
                       style: const TextStyle(
@@ -366,8 +455,13 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.thumb_up_alt_rounded,
-                              size: 16, color: YanYanaColors.accentBlue),
+                          Icon(
+                            Icons.thumb_up_alt_rounded,
+                            size: 16,
+                            color: isCompleted
+                                ? YanYanaColors.success
+                                : YanYanaColors.accentBlue,
+                          ),
                           const SizedBox(width: 4),
                           Text('${guide.likes} Beğeni',
                               style: const TextStyle(

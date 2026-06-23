@@ -51,6 +51,15 @@ class AuthService extends ChangeNotifier {
       return;
     }
     _appUser = await ProfileService.instance.getProfile(fb.uid);
+    if (_appUser == null) {
+      final provider = fb.providerData.isNotEmpty
+          ? fb.providerData.first.providerId
+          : 'email';
+      _appUser = await ProfileService.instance.ensureUserDocument(
+        fb,
+        provider: provider,
+      );
+    }
     notifyListeners();
   }
 
@@ -72,16 +81,18 @@ class AuthService extends ChangeNotifier {
         email: trimmedEmail,
         password: password,
       );
-      
-      // Senkronizasyon: Auth e-postası ile DB e-postasını eşitle
+
       final uid = cred.user!.uid;
       final authEmail = cred.user!.email;
-      if (authEmail != null) {
-        await ProfileService.instance.updateEmail(uid, authEmail);
-      }
-      
+
       _appUser = await ProfileService.instance.getProfile(uid);
-      _appUser ??= await ProfileService.instance.ensureUserDocument(cred.user!);
+      if (_appUser == null) {
+        _appUser = await ProfileService.instance.ensureUserDocument(cred.user!);
+      } else if (authEmail != null) {
+        await ProfileService.instance.updateEmail(uid, authEmail);
+        _appUser = await ProfileService.instance.getProfile(uid);
+      }
+
       notifyListeners();
       return _appUser!;
     } catch (e) {
@@ -215,9 +226,9 @@ class AuthService extends ChangeNotifier {
 
       _appUser = await ProfileService.instance.getProfile(fbUser.uid);
       _appUser ??= await ProfileService.instance.ensureUserDocument(
-          fbUser,
-          provider: 'google',
-        );
+        fbUser,
+        provider: 'google',
+      );
       notifyListeners();
       return _appUser!;
     } catch (e) {
@@ -252,8 +263,8 @@ class AuthService extends ChangeNotifier {
 
     try {
       await user.verifyBeforeUpdateEmail(trimmed);
-      
-      // Not: Firestore'u burada anında GÜNCELLEMİYORUZ. 
+
+      // Not: Firestore'u burada anında GÜNCELLEMİYORUZ.
       // Çünkü kullanıcı e-postasına gidip onaylamazsa, Auth ile Firestore uyuşmazlığı çıkar.
       // Kullanıcı onayladıktan sonraki bir sonraki girişinde zaten token'dan yeni mail alınır.
     } catch (e) {
