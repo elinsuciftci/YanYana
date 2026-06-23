@@ -9,6 +9,7 @@ import 'package:yanyana_p/features/admin/moderator_dashboard_page.dart';
 import 'package:yanyana_p/features/home/main_page.dart';
 import 'package:yanyana_p/features/profile/profile_gamification_widgets.dart';
 import 'package:yanyana_p/core/services/community_post_service.dart';
+import 'package:yanyana_p/core/services/dertlesme_post_service.dart';
 import 'package:yanyana_p/shared/models/app_user.dart';
 import 'package:yanyana_p/shared/models/volunteer_application.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -40,6 +41,25 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _load();
+    if (widget.userId == null || widget.userId == _backend.authService.currentUser?.id) {
+      _backend.authService.addListener(_onAuthChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _backend.authService.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (!mounted) return;
+    final current = _backend.authService.currentUser;
+    if (current != null && _user?.badges.length != current.badges.length) {
+      setState(() => _user = current);
+    } else if (current != null) {
+      setState(() => _user = current);
+    }
   }
 
   Future<void> _load() async {
@@ -72,6 +92,13 @@ class _ProfilePageState extends State<ProfilePage> {
           final hasP = await CommunityPostService.instance.hasPosted(uid);
           if (hasP) {
             user = await _backend.awardBadge('first_post');
+            changed = true;
+          }
+        }
+        if (!user.badges.contains('dertlesen')) {
+          final hasDert = await DertlesmePostService.instance.hasPosted(uid);
+          if (hasDert) {
+            user = await _backend.awardBadge('dertlesen');
             changed = true;
           }
         }

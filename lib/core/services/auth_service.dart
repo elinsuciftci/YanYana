@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:yanyana_p/core/constants/role_constants.dart';
 import 'package:yanyana_p/core/firebase/firebase_auth_errors.dart';
@@ -25,7 +25,7 @@ class RegisterIntent {
 }
 
 /// Client-side Firebase Authentication wrapper (no custom backend).
-class AuthService {
+class AuthService extends ChangeNotifier {
   AuthService._();
 
   static final AuthService instance = AuthService._();
@@ -47,6 +47,7 @@ class AuthService {
     final fb = _auth.currentUser;
     if (fb == null) {
       _appUser = null;
+      notifyListeners();
       return;
     }
     _appUser = await ProfileService.instance.getProfile(fb.uid);
@@ -59,6 +60,7 @@ class AuthService {
         provider: provider,
       );
     }
+    notifyListeners();
   }
 
   static String _normalizeEmail(String email) => email.trim().toLowerCase();
@@ -79,7 +81,7 @@ class AuthService {
         email: trimmedEmail,
         password: password,
       );
-      
+
       final uid = cred.user!.uid;
       final authEmail = cred.user!.email;
 
@@ -91,6 +93,7 @@ class AuthService {
         _appUser = await ProfileService.instance.getProfile(uid);
       }
 
+      notifyListeners();
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
@@ -154,6 +157,7 @@ class AuthService {
       }
 
       _appUser = await ProfileService.instance.getProfile(uid);
+      notifyListeners();
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
@@ -222,9 +226,10 @@ class AuthService {
 
       _appUser = await ProfileService.instance.getProfile(fbUser.uid);
       _appUser ??= await ProfileService.instance.ensureUserDocument(
-          fbUser,
-          provider: 'google',
-        );
+        fbUser,
+        provider: 'google',
+      );
+      notifyListeners();
       return _appUser!;
     } catch (e) {
       throw AuthException(firebaseAuthErrorMessage(e));
@@ -246,6 +251,7 @@ class AuthService {
     );
     if (_auth.currentUser?.uid == user.id) {
       _appUser = await ProfileService.instance.getProfile(user.id);
+      notifyListeners();
     }
   }
 
@@ -257,8 +263,8 @@ class AuthService {
 
     try {
       await user.verifyBeforeUpdateEmail(trimmed);
-      
-      // Not: Firestore'u burada anında GÜNCELLEMİYORUZ. 
+
+      // Not: Firestore'u burada anında GÜNCELLEMİYORUZ.
       // Çünkü kullanıcı e-postasına gidip onaylamazsa, Auth ile Firestore uyuşmazlığı çıkar.
       // Kullanıcı onayladıktan sonraki bir sonraki girişinde zaten token'dan yeni mail alınır.
     } catch (e) {
@@ -274,6 +280,7 @@ class AuthService {
     }
     await _auth.signOut();
     _appUser = null;
+    notifyListeners();
   }
 
   static String _userTypeFromIntent(String intent) {

@@ -31,6 +31,7 @@ const allBadges = <BadgeDef>[
   BadgeDef(id: 'profile_complete',  emoji: '✅', name: 'Tam Profil',          desc: 'Profilinizi %100 tamamladınız.',                               points: 50),
   BadgeDef(id: 'first_post',        emoji: '💬', name: 'İlk Paylaşım',        desc: 'İlk topluluk gönderinizi paylaştınız.',                         points: 25, roles: ['disabled_user', 'regular_user', 'volunteer']),
   BadgeDef(id: 'helper',            emoji: '🤝', name: 'İlk Yardımlaşma',     desc: 'Topluluğa destek oldunuz, ilk yardımlaşmanız kaydedildi.',     points: 75, roles: ['regular_user', 'volunteer', 'disabled_user']),
+  BadgeDef(id: 'dertlesen',         emoji: '💭', name: 'Dertleşen',           desc: 'İlk derdini toplulukla paylaştın. Yalnız değilsin!',           points: 30),
   BadgeDef(id: 'invisible_warrior', emoji: '🛡️', name: 'Görünmez Savaşçı',   desc: 'Görünmez engel profilinizi tanımladınız. Cesursunuz!',          points: 30, roles: ['disabled_user']),
   BadgeDef(id: 'physio_streak',     emoji: '💪', name: 'Tedavi Şampiyonu',    desc: '7 gün arka arkaya fizik tedavi egzersizi tamamladınız!',       points: 100, roles: ['disabled_user']),
 ];

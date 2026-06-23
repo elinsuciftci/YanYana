@@ -9,6 +9,7 @@ import 'package:yanyana_p/features/rooms/rooms_module.dart';
 import 'package:yanyana_p/features/profile/profile_page.dart';
 import 'package:yanyana_p/shared/models/community_post.dart';
 import 'package:yanyana_p/shared/models/community_room.dart';
+import 'package:yanyana_p/features/dertlesme/dertlesme_page.dart';
 
 class CommunityPage extends StatefulWidget {
   const CommunityPage({super.key});
@@ -503,7 +504,12 @@ class _CommunityPageState extends State<CommunityPage> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 24),
+
+              // ── Dertleşme Duvarı ──────────────────────────
+              const DertlesmePage(),
+              const SizedBox(height: 24),
+
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () {
